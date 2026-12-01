@@ -193,6 +193,7 @@ export const en = {
   duplicateImage: "Duplicate image",
   edit: "Edit",
   editBlock: "Edit block",
+  emptyDocumentPlaceholder: "Start writing, or type / to insert…",
   editingTools: "Editing tools",
   efficiencyGuide: "Shortcuts & Markdown guide",
   efficiencyGuideMenu: "Shortcuts",

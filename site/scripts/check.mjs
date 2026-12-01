@@ -82,6 +82,9 @@ for (const [file, output] of Object.entries(sourceFiles)) {
 for (const file of [
   "index.html",
   "Yeli_首页.html",
+  "assets/homepage/hero-neutral-hand-v2.webp",
+  "assets/homepage/editor.webp",
+  "assets/homepage/editor.en.webp",
   "sample.en.yeli.html",
   "sample.zh-CN.yeli.html",
   "404.html",

@@ -176,6 +176,7 @@ export const zhCN = {
   duplicateImage: "复制图片",
   edit: "编辑",
   editBlock: "编辑区块",
+  emptyDocumentPlaceholder: "开始写作，或输入 / 插入内容…",
   editingTools: "编辑工具",
   efficiencyGuide: "快捷键与 Markdown 指南",
   efficiencyGuideMenu: "快捷键",

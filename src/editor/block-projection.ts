@@ -1108,6 +1108,26 @@ export function createSplitInlineBlockPatch(
       "wysiwyg:split-task",
     );
   }
+  if (sourceBlock.kind === "blank") {
+    const leading =
+      sourceBlock.range.from === 0 && sourceBlock.expectedText.length === 0
+        ? ""
+        : "\n";
+    const replacement =
+      after.length > 0
+        ? `${leading}${before}\n\n${after}\n`
+        : `${leading}${before}\n\n`;
+    return createSourcePatch(sourceBlock, replacement, "wysiwyg:split-blank");
+  }
+  if (sourceBlock.kind === "paragraph") {
+    const replacement =
+      after.length > 0 ? `${before}\n\n${after}${ending}` : `${before}\n\n`;
+    return createSourcePatch(
+      sourceBlock,
+      replacement,
+      "wysiwyg:split-paragraph",
+    );
+  }
   throw new Error(
     `Block ${sourceBlock.kind} does not support structural split`,
   );

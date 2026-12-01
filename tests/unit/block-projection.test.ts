@@ -48,6 +48,29 @@ describe("source-mapped block projection", () => {
     if (taskResult.ok) {
       expect(taskResult.source).toBe("- [x] Before\n- [ ] after\n");
     }
+
+    const emptyBlank = projectMarkdown("", 1).blocks[0]!;
+    const emptySplit = applySourcePatch(
+      "",
+      { revision: 1 },
+      createSplitInlineBlockPatch(emptyBlank, "# Heading One", ""),
+    );
+    expect(emptySplit).toMatchObject({ ok: true });
+    if (emptySplit.ok) {
+      expect(emptySplit.source).toBe("# Heading One\n\n");
+    }
+
+    const paragraphSource = "Hello world\n";
+    const paragraph = projectMarkdown(paragraphSource, 1).blocks[0]!;
+    const paragraphSplit = applySourcePatch(
+      paragraphSource,
+      { revision: 1 },
+      createSplitInlineBlockPatch(paragraph, "Hello", " world"),
+    );
+    expect(paragraphSplit).toMatchObject({ ok: true });
+    if (paragraphSplit.ok) {
+      expect(paragraphSplit.source).toBe("Hello\n\n world\n");
+    }
   });
 
   it("projects an empty source as one editable blank block", () => {

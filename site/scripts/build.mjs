@@ -264,8 +264,14 @@ for (const [id, texts, titles] of [
   }
 }
 const safeJSON = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
-const dataImage = (filename) =>
-  `data:image/png;base64,${fs.readFileSync(sitePath(filename)).toString("base64")}`;
+const homepageAssets = [
+  [
+    "assets/hero-neutral-hand-v2.webp",
+    "assets/homepage/hero-neutral-hand-v2.webp",
+  ],
+  ["assets/editor.webp", "assets/homepage/editor.webp"],
+  ["assets/editor.en.webp", "assets/homepage/editor.en.webp"],
+];
 const mark = renderYeliLogoSvg({ markOnly: true });
 const logo = renderYeliLogoSvg();
 const favicon = `data:image/svg+xml,${encodeURIComponent(mark.replaceAll("currentColor", "#091336"))}`;
@@ -274,9 +280,9 @@ for (const [key, value] of Object.entries({
   FAVICON: favicon,
   CSS: read("styles.css"),
   LOGO: logo,
-  HERO: dataImage("assets/hero-neutral-hand-v2.png"),
-  EDITOR: dataImage("assets/editor.png"),
-  EDITOR_EN: dataImage("assets/editor.en.png"),
+  HERO: "assets/homepage/hero-neutral-hand-v2.webp",
+  EDITOR: "assets/homepage/editor.webp",
+  EDITOR_EN: "assets/homepage/editor.en.webp",
   DOCS: safeJSON(docs),
   CONFIG: safeJSON(config),
   JS: read("app.js"),
@@ -316,6 +322,10 @@ html = html.replace(
 );
 fs.rmSync(outputRoot, { recursive: true, force: true });
 fs.mkdirSync(outputRoot, { recursive: true });
+fs.mkdirSync(path.join(outputRoot, "assets/homepage"), { recursive: true });
+for (const [source, destination] of homepageAssets) {
+  fs.copyFileSync(sitePath(source), path.join(outputRoot, destination));
+}
 fs.mkdirSync(path.join(outputRoot, "editor"), { recursive: true });
 fs.copyFileSync(
   emptyTemplatePath,
@@ -333,7 +343,10 @@ for (const { source, output } of samples) {
   fs.copyFileSync(path.join(root, source), path.join(outputRoot, output));
 }
 fs.writeFileSync(path.join(outputRoot, ".nojekyll"), "");
-fs.writeFileSync(path.join(outputRoot, "404.html"), html);
+fs.writeFileSync(
+  path.join(outputRoot, "404.html"),
+  html.replace("<head>", '<head>\n    <base href="/" />'),
+);
 fs.writeFileSync(
   path.join(outputRoot, "release.json"),
   JSON.stringify(

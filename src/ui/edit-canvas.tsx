@@ -878,7 +878,10 @@ function EditableInlineBlock({
       !composingRef.current &&
       !event.shiftKey &&
       event.key === "Enter" &&
-      (block.kind === "list-item" || block.kind === "task")
+      (block.kind === "list-item" ||
+        block.kind === "task" ||
+        block.kind === "blank" ||
+        block.kind === "paragraph")
     ) {
       const split = splitInlineDomAtSelection(event.currentTarget);
       if (!split) return;
@@ -893,14 +896,34 @@ function EditableInlineBlock({
       dirtyRef.current = false;
       setSelectionPosition(null);
       const updated = store.getSnapshot();
-      const nextBlock = projectMarkdown(
+      const projected = projectMarkdown(
         updated.source,
         updated.revision,
-      ).blocks.find(
-        (candidate) =>
-          candidate.range.from > block.range.from &&
-          candidate.kind === block.kind,
-      );
+      ).blocks;
+      let nextBlock: SourceBlock | undefined;
+      if (block.kind === "list-item" || block.kind === "task") {
+        nextBlock = projected.find(
+          (candidate) =>
+            candidate.range.from > block.range.from &&
+            candidate.kind === block.kind,
+        );
+      } else {
+        const leadingLen =
+          block.kind === "blank" &&
+          !(block.range.from === 0 && block.expectedText.length === 0)
+            ? 1
+            : 0;
+        const targetFrom =
+          block.range.from +
+          leadingLen +
+          split.before.length +
+          (split.after.length > 0 ? 2 : 1);
+        nextBlock =
+          projected.find((candidate) => candidate.range.from >= targetFrom) ??
+          projected.find(
+            (candidate) => candidate.range.from > block.range.from,
+          );
+      }
       if (nextBlock)
         focusProjectedBlock(nextBlock, false, footnoteEditor?.scope);
       return;
@@ -940,10 +963,17 @@ function EditableInlineBlock({
     }
   };
 
+  const isEmptyDocumentBlank =
+    block.kind === "blank" &&
+    block.range.from === 0 &&
+    block.expectedText.length === 0;
   const common = {
     "aria-label": `${labels.editBlock}: ${block.kind}`,
     className: "block-content-editable",
     contentEditable: true,
+    ...(isEmptyDocumentBlank
+      ? { "data-placeholder": labels.emptyDocumentPlaceholder }
+      : {}),
     onBlur: commit,
     onCompositionEnd: (event: CompositionEvent<HTMLElement>) => {
       composingRef.current = false;
@@ -1028,7 +1058,7 @@ function EditableInlineBlock({
 
   return (
     <div
-      className={`editable-block block-${block.kind}${isCallout ? " is-callout" : ""}${active ? " is-active" : ""}${selectionPosition ? " has-selection" : ""}${blockMenuOpen ? " has-block-menu" : ""}`}
+      className={`editable-block block-${block.kind}${isEmptyDocumentBlank ? " is-empty-document" : ""}${isCallout ? " is-callout" : ""}${active ? " is-active" : ""}${selectionPosition ? " has-selection" : ""}${blockMenuOpen ? " has-block-menu" : ""}`}
       data-block-from={block.range.from}
       data-block-kind={block.kind}
       data-source-block-id={block.id}

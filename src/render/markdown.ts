@@ -177,19 +177,25 @@ function rendererFor(options: MarkdownRenderOptions) {
     for (let index = 0; index < state.tokens.length; index += 1) {
       const token = state.tokens[index]!;
       if (token.type !== "inline" || !token.children) continue;
+      let listItemIndex = -1;
+      for (let parent = index - 1; parent >= 0; parent -= 1) {
+        const parentType = state.tokens[parent]!.type;
+        if (parentType === "list_item_open") {
+          listItemIndex = parent;
+          break;
+        }
+        if (parentType === "list_item_close") break;
+      }
+      if (listItemIndex === -1) continue;
       const text = token.children[0];
       if (!text || text.type !== "text") continue;
-      const task = /^\[([ xX])\]\s+/u.exec(text.content);
+      const task = /^\[([ xX])\](?:\s+|$)/u.exec(text.content);
       if (!task) continue;
       text.content = text.content.slice(task[0].length);
       const checkbox = new state.Token("html_inline", "", 0);
       checkbox.content = `<input class="task-checkbox" type="checkbox" tabindex="-1" aria-disabled="true" disabled${task[1]?.toLocaleLowerCase("en-US") === "x" ? " checked" : ""} aria-hidden="true">`;
       token.children.unshift(checkbox);
-      for (let parent = index - 1; parent >= 0; parent -= 1) {
-        if (state.tokens[parent]!.type !== "list_item_open") continue;
-        state.tokens[parent]!.attrJoin("class", "task-list-item");
-        break;
-      }
+      state.tokens[listItemIndex]!.attrJoin("class", "task-list-item");
     }
   });
 

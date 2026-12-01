@@ -275,6 +275,7 @@ export function Workspace({ host }: { host: YeliHost }) {
   const [selectedBlockBinding, setSelectedBlockBinding] =
     useState<SelectedBlockBinding | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const openImagePreview = (
     image: ImagePreviewTarget,
@@ -316,9 +317,22 @@ export function Workspace({ host }: { host: YeliHost }) {
   );
   const isRead = snapshot.primaryMode === "read";
   const overlayRails = () => window.matchMedia("(max-width: 1180px)").matches;
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  }, []);
   const notify = useCallback((message: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast(message);
-    window.setTimeout(() => setToast(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 3200);
   }, []);
   const closeInspector = useCallback(() => {
     setInspectorOpen(false);
@@ -2127,7 +2141,15 @@ export function Workspace({ host }: { host: YeliHost }) {
 
       {toast ? (
         <div className="toast" role="status">
-          {toast}
+          <span className="toast-message">{toast}</span>
+          <button
+            type="button"
+            className="toast-dismiss"
+            aria-label={labels.close}
+            onClick={dismissToast}
+          >
+            <XMarkIcon aria-hidden="true" />
+          </button>
         </div>
       ) : null}
     </div>

@@ -28,8 +28,30 @@ function safeLinkTarget(target: string): string | null {
     .replaceAll(")", "\\)");
 }
 
+function isBlockBreakElement(node: Node): boolean {
+  return (
+    node instanceof HTMLElement &&
+    (node.tagName === "DIV" || node.tagName === "P")
+  );
+}
+
 function serializeChildren(node: Node): string {
-  return [...node.childNodes].map((child) => serializeNode(child)).join("");
+  const children = [...node.childNodes];
+  let result = "";
+  for (let index = 0; index < children.length; index += 1) {
+    const child = children[index]!;
+    const part = serializeNode(child);
+    if (
+      index > 0 &&
+      result.length > 0 &&
+      !result.endsWith("\n") &&
+      (isBlockBreakElement(child) || isBlockBreakElement(children[index - 1]!))
+    ) {
+      result += "\n";
+    }
+    result += part;
+  }
+  return result;
 }
 
 function serializeNode(node: Node): string {

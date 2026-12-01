@@ -1025,11 +1025,17 @@ select:focus-visible {
 
 .document-title-input {
   margin-bottom: 0;
+  border-radius: 6px;
   color: var(--ink);
   font-size: clamp(32px, 4vw, 42px);
   font-weight: 760;
   letter-spacing: -0.045em;
   line-height: 1.2;
+}
+
+.document-title-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
 }
 
 .metadata-row {
@@ -1093,7 +1099,7 @@ select:focus-visible {
 }
 
 .metadata-inline-input {
-  width: 96px;
+  width: 72px;
 }
 
 .metadata-inline-select {
@@ -1733,6 +1739,24 @@ h3.block-content-editable {
   min-height: 8px;
   padding-block: 0;
   line-height: 8px;
+}
+
+.block-blank:focus-within,
+.block-blank.is-empty-document {
+  min-height: 28px;
+}
+
+.block-blank:focus-within .block-content-editable,
+.block-blank.is-empty-document .block-content-editable {
+  min-height: 28px;
+  font-size: calc(15px * var(--document-font-scale));
+  line-height: 1.78;
+}
+
+.block-content-editable[data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  color: #96a0b5;
+  pointer-events: none;
 }
 
 .block-blank:hover,
@@ -2992,6 +3016,11 @@ h3.block-content-editable {
   font-size: calc(12px * var(--document-font-scale));
 }
 
+.markdown-document .task-list-item {
+  list-style: none;
+  margin-left: -1.25em;
+}
+
 .markdown-document .task-checkbox {
   position: static;
   width: 17px;
@@ -3044,14 +3073,48 @@ h3.block-content-editable {
   right: 24px;
   bottom: 24px;
   z-index: 120;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   max-width: 360px;
-  padding: 11px 14px;
+  padding: 11px 12px 11px 14px;
   border: 1px solid #dce2ed;
   border-radius: 9px;
   color: #3c4967;
   background: #ffffff;
   font-size: 12px;
   box-shadow: 0 14px 42px rgb(13 28 60 / 16%);
+}
+
+.toast-message {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-dismiss {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: -2px -4px -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: #6b7794;
+  background: transparent;
+  cursor: pointer;
+}
+
+.toast-dismiss:hover {
+  color: var(--ink);
+  background: #f0f2f6;
+}
+
+.toast-dismiss svg {
+  width: 14px;
+  height: 14px;
 }
 
 .overlay-backdrop {

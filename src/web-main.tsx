@@ -21,13 +21,18 @@ let webTemplate: WebTemplateCapability = {
   available: false,
   reason: "missing",
 };
+function decodeBase64Utf8(encoded: string): string {
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 try {
   const encoded = __YELI_WEB_TEMPLATE_BASE64__;
-  const artifact = encoded
-    ? new TextDecoder("utf-8", { fatal: true }).decode(
-        Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0)),
-      )
-    : "";
+  const artifact = encoded ? decodeBase64Utf8(encoded) : "";
   webTemplate = await validateWebTemplate(
     artifact,
     __YELI_WEB_TEMPLATE_METADATA__,
