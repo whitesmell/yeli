@@ -280,6 +280,34 @@ test("keeps canvas, toolbar, and browser titles on one fallback chain", async ({
   await expect(page).toHaveTitle("public-notes · Yeli");
 });
 
+test("keeps the slash menu open when typing immediately after entering Edit", async ({
+  page,
+}) => {
+  await page.goto(pathToFileURL(artifactPath).href);
+  await page.locator(".primary-edit-action").evaluate(async (button) => {
+    const frame = () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    if (!(button instanceof HTMLButtonElement))
+      throw new Error("Missing Edit button");
+    button.click();
+    await frame();
+    const blank = document.querySelector<HTMLElement>(
+      ".block-blank .block-content-editable",
+    )!;
+    blank.focus();
+    blank.textContent = "/image";
+    blank.dispatchEvent(
+      new InputEvent("input", { bubbles: true, data: "/image" }),
+    );
+    await frame();
+    await frame();
+  });
+  await expect(
+    page.locator(".block-blank .block-content-editable").first(),
+  ).toBeFocused();
+  await expect(page.getByRole("option", { name: /^图片/u })).toBeVisible();
+});
+
 test("preserves a safe reading selection, block position, focus, and source on Edit", async ({
   page,
 }) => {

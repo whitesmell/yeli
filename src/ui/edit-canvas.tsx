@@ -2805,7 +2805,16 @@ export function EditCanvas({
       focusTarget.tabIndex = -1;
     }
     focusTarget.focus({ preventScroll: true });
+    // A user may already be typing in another block by the time layout
+    // settles. Only restore focus if it stayed here or was lost on remount.
+    const focusMoved = () =>
+      document.activeElement !== document.body &&
+      document.activeElement !== focusTarget;
     const frame = window.requestAnimationFrame(() => {
+      if (focusMoved()) {
+        onHandoffResolved();
+        return;
+      }
       const currentShell = document.querySelector<HTMLElement>(
         `.edit-surface [data-source-from="${block.range.from}"][data-source-to="${block.range.to}"]`,
       );
@@ -2828,6 +2837,7 @@ export function EditCanvas({
       const restoreLatestTarget = () => {
         const latestProjection = projectionRef.current;
         if (
+          focusMoved() ||
           latestProjection.revision !== handoffTarget.revision ||
           latestProjection.sourceHash !== handoffTarget.sourceHash
         ) {
