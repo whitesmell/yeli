@@ -18,6 +18,8 @@ import {
 } from "../editor/block-projection.ts";
 
 export interface MarkdownRenderOptions {
+  publicationHeadings?: { id: string; level: number; text: string }[];
+  eagerImages?: boolean;
   imageUnavailableLabel?: string;
   revision?: number;
   resolveImage?: (destination: string) => string | null;
@@ -219,6 +221,20 @@ function rendererFor(options: MarkdownRenderOptions) {
     return self.renderToken(tokens, index, rendererOptions);
   };
 
+  renderer.renderer.rules.table_open = (tokens, index, opts, _, self) =>
+    `<div class="table-scroll" tabindex="0">${self.renderToken(tokens, index, opts)}`;
+  renderer.renderer.rules.table_close = () => "</table></div>\n";
+  // Keep GFM alignment without allowing inline styles through the sanitizer.
+  for (const cell of ["th_open", "td_open"]) {
+    renderer.renderer.rules[cell] = (tokens, index, opts, _, self) => {
+      const token = tokens[index]!;
+      const align = /^text-align:(left|center|right)$/u.exec(
+        String(token.attrGet("style") ?? ""),
+      );
+      if (align) token.attrSet("class", `align-${align[1]}`);
+      return self.renderToken(tokens, index, opts);
+    };
+  }
   renderer.renderer.rules.image = (tokens, index) => {
     const token = tokens[index]!;
     const alternative = renderer.utils.escapeHtml(
@@ -232,7 +248,7 @@ function rendererFor(options: MarkdownRenderOptions) {
       );
       return `<span class="blocked-media" role="note">[${alternative}: ${notice}]</span>`;
     }
-    return `<img class="document-image" src="${renderer.utils.escapeHtml(resolved)}" alt="${alternative}" loading="lazy">`;
+    return `<img class="document-image" src="${renderer.utils.escapeHtml(resolved)}" alt="${alternative}" loading="${options.eagerImages ? "eager" : "lazy"}">`;
   };
   renderer.renderer.rules.link_open = (
     tokens,
@@ -259,13 +275,16 @@ function rendererFor(options: MarkdownRenderOptions) {
   return renderer;
 }
 
-function sanitize(html: string): string {
+function sanitize(
+  html: string,
+  headings?: MarkdownRenderOptions["publicationHeadings"],
+): string {
   if (!sanitizer) {
     throw new Error(
       "DOMPurify requires a browser DOM or an explicitly configured Node DOM",
     );
   }
-  return sanitizer.sanitize(html, {
+  const config = {
     FORBID_TAGS: [
       "base",
       "embed",
@@ -287,7 +306,30 @@ function sanitize(html: string): string {
       "rel",
       "contenteditable",
     ],
-  });
+  };
+  if (!headings) return sanitizer.sanitize(html, config);
+  // Read only top-level, surviving headings. DOMPurify can remove a clobbering
+  // id, and a literal "x-2" can collide with the second occurrence of "x".
+  const body = sanitizer.sanitize(html, {
+    ...config,
+    RETURN_DOM: true,
+  }) as HTMLElement;
+  const used = new Set<string>();
+  for (const element of body.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
+    if (!element.id || used.has(element.id))
+      element.id = "yeli:section:" + used.size;
+    used.add(element.id);
+    if (element.parentElement === body)
+      headings.push({
+        id: element.id,
+        level: Number(element.tagName[1]),
+        text:
+          element.textContent?.trim() ||
+          element.querySelector("img")?.alt ||
+          "§",
+      });
+  }
+  return body.innerHTML;
 }
 
 function documentBodyRange(source: string): {
@@ -399,16 +441,18 @@ export function renderDocumentMarkdownSegments(
   const { body, bodyStart } = documentBodyRange(source);
   const tokens = renderer.parse(body, environment);
   annotateReadBlocks(tokens, source, bodyStart, options.revision ?? 0);
-  const open = usesFirstQuoteCallout(source)
-    ? tokens.findIndex(
-        (token) => token.type === "blockquote_open" && token.level === 0,
-      )
-    : -1;
+  const open =
+    !options.publicationHeadings && usesFirstQuoteCallout(source)
+      ? tokens.findIndex(
+          (token) => token.type === "blockquote_open" && token.level === 0,
+        )
+      : -1;
   if (open === -1) {
     return {
       afterCallout: "",
       beforeCallout: sanitize(
         renderer.renderer.render(tokens, renderer.options, environment),
+        options.publicationHeadings,
       ),
       callout: null,
     };
@@ -423,7 +467,10 @@ export function renderDocumentMarkdownSegments(
   }
 
   const render = (slice: typeof tokens) =>
-    sanitize(renderer.renderer.render(slice, renderer.options, environment));
+    sanitize(
+      renderer.renderer.render(slice, renderer.options, environment),
+      options.publicationHeadings,
+    );
   return {
     afterCallout: render(tokens.slice(close + 1)),
     beforeCallout: render(tokens.slice(0, open)),

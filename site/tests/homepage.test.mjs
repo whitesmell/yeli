@@ -13,9 +13,9 @@ test("homepage source contains both localized slogans", async () => {
     readFile(path.join(siteRoot, "index.template.html"), "utf8"),
     readFile(path.join(siteRoot, "app.js"), "utf8"),
   ]);
-  assert.match(template, /人和 AI，都好用的/);
-  assert.match(app, /For you\. And AI\./);
-  assert.match(app, /A Markdown editor for you and AI/);
+  assert.match(template, /一份 Markdown，/);
+  assert.match(template, /自带编辑器。/);
+  assert.match(app, /One Markdown file\. Its own editor\./);
 });
 
 test("generated publication contains the public entry points", async () => {
@@ -25,7 +25,8 @@ test("generated publication contains the public entry points", async () => {
     readFile(path.join(outputRoot, ".nojekyll"), "utf8"),
   ]);
   assert.match(homepage, /href="sample\.zh-CN\.yeli\.html"/);
-  assert.match(homepage, /For you\. And AI\./);
+  assert.match(homepage, /Its own editor\./);
+  assert.match(homepage, /href="report\.zh-CN\.yeli\.html"/);
   assert.match(release, /"format": "yeli-site"/);
   assert.equal(noJekyll, "");
   const license = await readFile(path.join(siteRoot, "..", "LICENSE"), "utf8");
@@ -37,7 +38,7 @@ test("generated publication contains the public entry points", async () => {
   assert.ok(homepage.includes("Copyright (c) 2026 Yeli contributors"));
   assert.ok(
     (await readFile(path.join(outputRoot, "404.html"), "utf8")).includes(
-      "For you. And AI.",
+      "Its own editor.",
     ),
   );
 });

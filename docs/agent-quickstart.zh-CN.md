@@ -164,6 +164,10 @@ yeli extract notes.yeli.html
 
 具体 Agent 是否自动发现 Skill 仍需逐个平台验证；显式提供文件是备用方式。
 
+## 设置随文件保存的主题
+
+先执行 pre-read，再把 `yeli theme notes.yeli.html --id report --expected-revision 7` 中的 7 换成刚读取的修订号。可用标识为 `yeli`、`report`、`manuscript`。修改主题会递增修订号，Markdown 与原文哈希不变。仅提供哈希不足以防止覆盖主题。遇到冲突请重新读取后再决定是否修改。
+
 ## 导出与信任边界
 
 ```sh

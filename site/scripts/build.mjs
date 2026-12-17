@@ -6,6 +6,8 @@ import { execFileSync } from "node:child_process";
 import { renderYeliLogoSvg } from "../../src/brand/yeli-logo.ts";
 import { build as buildWebEditor } from "vite";
 import { buildDocs } from "./build-docs.mjs";
+import { buildAgentDemo } from "./agent-demo.mjs";
+import { buildReport } from "./report.mjs";
 import {
   describeWebTemplate,
   validateWebTemplate,
@@ -30,6 +32,7 @@ for (const value of Object.values(config)) {
 const outputRoot = path.join(root, "dist/site");
 const sitePath = (file) => path.join(siteRoot, file);
 const samples = ["zh-CN", "en"].map((locale) => ({
+  locale,
   source: `dist/html/starter.${locale}.yeli.html`,
   output: `sample.${locale}.yeli.html`,
 }));
@@ -275,6 +278,23 @@ const homepageAssets = [
 const mark = renderYeliLogoSvg({ markOnly: true });
 const logo = renderYeliLogoSvg();
 const favicon = `data:image/svg+xml,${encodeURIComponent(mark.replaceAll("currentColor", "#091336"))}`;
+const demos = {};
+const playback = {};
+for (const { locale, source } of samples) {
+  const demo = await buildAgentDemo(
+    locale,
+    fs.readFileSync(path.join(root, source), "utf8"),
+  );
+  demos[locale] = demo;
+  const { before, receipt, conflict, after } = demo.evidence;
+  playback[locale] = {
+    pre: `revision: ${before.revision}\nsourceHash: ${before.sourceHash.slice(0, 10)}…`,
+    original: demo.original,
+    insert: demo.insert,
+    validated: `revision: ${before.revision} → ${receipt.revision}\nshell.stable: ${receipt.shell.stable}\nok: ${after.validated}`,
+    proof: `yeli ${demo.evidence.patch.join(" ")}\n\n${conflict.error.code} · ${conflict.error.message}\nSHA-256 · ${after.sha256}\n\n${JSON.stringify(receipt.shell, null, 2)}`,
+  };
+}
 let html = read("index.template.html");
 for (const [key, value] of Object.entries({
   FAVICON: favicon,
@@ -285,9 +305,9 @@ for (const [key, value] of Object.entries({
   EDITOR_EN: "assets/homepage/editor.en.webp",
   DOCS: safeJSON(docs),
   CONFIG: safeJSON(config),
-  JS: read("app.js"),
+  JS: read("app.js").replace("/* DEMO_DATA */ null", () => safeJSON(playback)),
 }))
-  html = html.replaceAll(`@@${key}@@`, value);
+  html = html.replaceAll(`@@${key}@@`, () => value);
 
 html = html.replace(/@@ICON:(\w+)@@/g, (_, name) => {
   const Icon = icons[`${name}Icon`];
@@ -336,11 +356,35 @@ fs.copyFileSync(
   path.join(root, "skills/yeli/SKILL.md"),
   path.join(outputRoot, "skill.md"),
 );
+for (const [locale, demo] of Object.entries(demos)) {
+  for (const phase of ["before", "after"])
+    fs.writeFileSync(
+      path.join(outputRoot, `handoff.${locale}.${phase}.yeli.html`),
+      demo[phase],
+    );
+  fs.writeFileSync(
+    path.join(outputRoot, `handoff.${locale}.json`),
+    JSON.stringify(demo.evidence, null, 2) + "\n",
+  );
+}
 fs.writeFileSync(path.join(outputRoot, "index.html"), html);
 fs.writeFileSync(path.join(outputRoot, "Yeli_首页.html"), html);
 fs.rmSync(path.join(outputRoot, "CNAME"), { force: true });
-for (const { source, output } of samples) {
+const reports = [];
+for (const { source, output, locale } of samples) {
   fs.copyFileSync(path.join(root, source), path.join(outputRoot, output));
+  const report = await buildReport(
+    locale,
+    fs.readFileSync(path.join(root, source), "utf8"),
+  );
+  const file = `report.${locale}.yeli.html`;
+  fs.writeFileSync(path.join(outputRoot, file), report.artifact);
+  reports.push({
+    locale,
+    file,
+    bytes: report.bytes,
+    sha256: report.fingerprint,
+  });
 }
 fs.writeFileSync(path.join(outputRoot, ".nojekyll"), "");
 fs.writeFileSync(
@@ -357,6 +401,7 @@ fs.writeFileSync(
       locales: ["zh-CN", "en"],
       defaultLocale: "zh-CN",
       samples: samples.map(({ output }) => output),
+      reports,
       documentation: "docs/index.html",
       agentSkill: "skill.md",
       editor: {

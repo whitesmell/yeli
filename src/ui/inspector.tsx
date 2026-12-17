@@ -18,11 +18,12 @@ import {
 } from "../editor/block-projection.ts";
 import type { Labels } from "../i18n/en.ts";
 import { imageBlockDetails } from "./image-block.ts";
+import { displayTheme } from "../document/theme.ts";
 import { DocumentProperties } from "./document-properties.tsx";
 
 interface InspectorProps {
   canEmbedImages?: boolean;
-  imageEmbeddingNote?: string | undefined;
+  portableTheme?: boolean;
   labels: Labels;
   onClose: () => void;
   onClearSelection: () => void;
@@ -89,7 +90,7 @@ function InspectorSection({
 
 export function Inspector({
   canEmbedImages = true,
-  imageEmbeddingNote,
+  portableTheme = false,
   labels,
   onClose,
   onClearSelection,
@@ -194,6 +195,35 @@ export function Inspector({
 
       {!showImageInspector ? (
         <div className="inspector-body">
+          {portableTheme && (
+            <label className="document-theme">
+              {labels.documentTheme}
+              <select
+                value={displayTheme(snapshot.theme)}
+                onChange={(event) =>
+                  store.replaceDocument(
+                    snapshot.source,
+                    snapshot.assets,
+                    "document:theme",
+                    event.target.value,
+                  )
+                }
+              >
+                <option value="yeli">{labels.themeYeli}</option>
+                <option value="report">{labels.themeReport}</option>
+                <option value="manuscript">{labels.themeManuscript}</option>
+              </select>
+              <small>
+                {snapshot.theme &&
+                snapshot.theme !== displayTheme(snapshot.theme)
+                  ? labels.themeFallback.replace(
+                      "{id}",
+                      typeof snapshot.theme === "string" ? snapshot.theme : "…",
+                    )
+                  : labels.themeHint}
+              </small>
+            </label>
+          )}
           <DocumentProperties
             labels={labels}
             source={snapshot.source}
@@ -282,8 +312,6 @@ export function Inspector({
             </label>
             {!canEmbedImages ? (
               <p>{labels.imageEmbeddingUnavailableMarkdown}</p>
-            ) : imageEmbeddingNote ? (
-              <p>{imageEmbeddingNote}</p>
             ) : null}
           </InspectorSection>
 

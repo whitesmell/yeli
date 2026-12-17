@@ -66,6 +66,7 @@ export function versionDescription(
   const operation = version.change?.operation;
   const kinds = versionKindLabels(version, labels);
   const kind = kinds[0] ?? labels.historyKindOther;
+  if (operation?.endsWith("document:theme")) return labels.documentTheme;
   if (operation === "wysiwyg:inline") {
     return formatHistoryText(labels.historySummaryEdited, { kind });
   }

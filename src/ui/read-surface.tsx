@@ -92,7 +92,7 @@ export function ReadSurface({
 
   return (
     <main className="read-surface" id="document-content">
-      <article className="read-document">
+      <article className="read-document" lang={metadata.lang}>
         <header className="read-heading">
           <h1 id="document-title">{displayTitle}</h1>
           {metadata.description ? <p>{metadata.description}</p> : null}

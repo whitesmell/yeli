@@ -17,3 +17,7 @@ Duplication copies content and deletion can be undone. Try a small passage and i
 The meeting-notes template inserts a skeleton for date, participants, decisions and next steps. It appends ordinary Markdown. It does not fill in an actual date, schedule reminders or send notifications.
 
 Try inserting meeting notes, writing a decision and adding an unfinished task. Preview it, then return to Edit and check the task. For rows and columns, continue with [tables](tables.html).
+
+## Start a separate file
+
+Choose **More → New from template**. Select English or Simplified Chinese and a project brief (Report), meeting record (Yeli) or reading journal (Manuscript). Download the new `.yeli.html`, then open it and select Edit. Your current file and unsaved draft stay open. Each copy starts at revision 1 with a fresh identity, ordinary Markdown, YAML and a theme. Templates contain no code. This action requires a trusted editor shell.

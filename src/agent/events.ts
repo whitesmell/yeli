@@ -3,7 +3,7 @@ import type { MutationReceipt } from "./validate.ts";
 export const YELI_AGENT_API_VERSION = 1 as const;
 
 export type AgentMutationOperation =
-  "patch-lines" | "patch-metadata" | "refresh" | "replace";
+  "theme" | "patch-lines" | "patch-metadata" | "refresh" | "replace";
 
 export interface AgentMutationEvent {
   apiVersion: typeof YELI_AGENT_API_VERSION;

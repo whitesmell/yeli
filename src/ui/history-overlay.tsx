@@ -1,3 +1,4 @@
+import { sameTheme, displayTheme } from "../document/theme.ts";
 import {
   ArrowLeftIcon,
   ArrowPathIcon,
@@ -135,7 +136,11 @@ export function HistoryOverlay({
       summary.assetSummary.currentOnly.length > 0 ||
       summary.assetSummary.historicalOnly.length > 0
     : false;
-  const hasChanges = Boolean(summary?.sourceChanged || hasAssetChanges);
+  const hasChanges = Boolean(
+    (selected && !sameTheme(selected.theme ?? null, snapshot.theme)) ||
+    summary?.sourceChanged ||
+    hasAssetChanges,
+  );
 
   useEffect(() => closeRef.current?.focus(), []);
 
@@ -252,6 +257,9 @@ export function HistoryOverlay({
               {labels[`historyReason_${selected.reason}`]}
             </span>
           </div>
+          <p>
+            {labels.documentTheme} · {displayTheme(selected.theme)}
+          </p>
           <VersionChange labels={labels} showKinds version={selected} />
 
           <p className="history-source-summary">

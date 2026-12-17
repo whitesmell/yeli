@@ -255,7 +255,10 @@ export function SearchOverlay({
           type="button"
           aria-label={labels.previousMatch}
           disabled={results.matches.length === 0}
-          onClick={() => navigate(-1)}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            navigate(-1);
+          }}
         >
           <ArrowUpIcon aria-hidden="true" />
         </button>
@@ -263,7 +266,10 @@ export function SearchOverlay({
           type="button"
           aria-label={labels.nextMatch}
           disabled={results.matches.length === 0}
-          onClick={() => navigate(1)}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            navigate(1);
+          }}
         >
           <ArrowDownIcon aria-hidden="true" />
         </button>

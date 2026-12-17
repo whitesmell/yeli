@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 
+import { sameTheme, storedTheme, withTheme } from "../document/theme.ts";
 import { sha256Bytes } from "../document/freshness.ts";
 import { indexFrontmatter } from "../document/frontmatter.ts";
 import {
@@ -15,11 +16,19 @@ import {
   type YeliDocumentPayload,
 } from "../document/model.ts";
 import type { SourcePatch } from "../editor/source-ranges.ts";
-import { createAssetDeltaForPatch } from "../document/transactions.ts";
+import {
+  applyDocumentTransaction,
+  createAssetDeltaForPatch,
+  type DocumentTransaction,
+} from "../document/transactions.ts";
 import { DEFAULT_FORMAT_BUDGETS } from "../document/schema.ts";
 import type { DocumentSnapshot, DocumentStore } from "../document/store.ts";
 import { createMarkdownExport } from "../export/markdown.ts";
 import { printStaticHtml } from "../export/print.ts";
+import {
+  resourceTransaction,
+  type ResourceAction,
+} from "../export/optimize.ts";
 import {
   createFreshOpenedDocument,
   type OpenedYeliDocument,
@@ -44,6 +53,8 @@ import {
 } from "../format/save.ts";
 import {
   createStaticHtmlExport,
+  defaultLayout,
+  type PrintLayout,
   type StaticHtmlExport,
 } from "../format/static-preview.ts";
 import { measureTransportProfiles } from "../format/assets.ts";
@@ -119,6 +130,7 @@ function encodeBase64(bytes: Uint8Array): string {
 }
 
 export interface SaveDisclosure {
+  revision: number;
   currentBytes: number | null;
   currentFileFits: boolean | null;
   documentFingerprint: string | null;
@@ -147,10 +159,11 @@ function fitsLocalFileBudget(bytes: number): boolean {
   return profile?.fits ?? false;
 }
 
-function repositoryForEnvironment(): LocalDocumentRepository {
-  const storage = !persistentRecoveryAllowed()
-    ? new MemoryStorageAdapter()
-    : new IndexedDbStorageAdapter();
+function repositoryForEnvironment(isolated = false): LocalDocumentRepository {
+  const storage =
+    isolated || !persistentRecoveryAllowed()
+      ? new MemoryStorageAdapter()
+      : new IndexedDbStorageAdapter();
   return new LocalDocumentRepository(storage, { versionLimit: 30 });
 }
 
@@ -171,6 +184,7 @@ export function versionSnapshotForOpenedDocument(
       : { origin: "system" as const };
   return {
     assets: opened.payload.assets,
+    theme: storedTheme(opened.payload.settings),
     change,
     reason,
     revision: opened.payload.revision,
@@ -283,6 +297,11 @@ export function useFileLifecycle({
         }
       : null,
   );
+  const [layout, setLayout] = useState(defaultLayout);
+  const previewRef = useRef<{
+    captured: ExportSnapshot;
+    payload: YeliDocumentPayload;
+  } | null>(null);
   const [exportPreview, setExportPreview] = useState<StaticHtmlExport | null>(
     null,
   );
@@ -291,11 +310,11 @@ export function useFileLifecycle({
   );
   const [saveDisclosureLoading, setSaveDisclosureLoading] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-  const [recoveryAvailable, setRecoveryAvailable] = useState(() =>
-    persistentRecoveryAllowed(),
+  const [recoveryAvailable, setRecoveryAvailable] = useState(
+    () => !host.embeddedTrial && persistentRecoveryAllowed(),
   );
   const repositoryRef = useRef(
-    webRepository?.local ?? repositoryForEnvironment(),
+    webRepository?.local ?? repositoryForEnvironment(host.embeddedTrial),
   );
   const launchReleaseTemplate = host.releaseTemplate;
   const [localInstanceId, setLocalInstanceId] = useState<string | null>(null);
@@ -368,7 +387,11 @@ export function useFileLifecycle({
         : null;
       if (
         candidate &&
-        candidate.sourceHash !== opened.freshness.sourceHash &&
+        (candidate.sourceHash !== opened.freshness.sourceHash ||
+          !sameTheme(
+            candidate.theme ?? null,
+            storedTheme(opened.payload.settings),
+          )) &&
         candidate.updatedAt !== undefined
       ) {
         setRecovery(candidate);
@@ -478,6 +501,7 @@ export function useFileLifecycle({
     setRecovery(null);
     setVersions([]);
     setHistoryOpen(false);
+    previewRef.current = null;
     setExportPreview(null);
     setConflict(null);
     setWebReconnect(null);
@@ -756,12 +780,14 @@ export function useFileLifecycle({
           const repository = repositoryRef.current;
           await repository.saveRecovery(localInstanceId, {
             assets: [...snapshot.assets],
+            theme: snapshot.theme,
             revision: snapshot.revision,
             source: snapshot.source,
             sourceHash: snapshot.sourceHash,
           });
           await repository.recordVersion(localInstanceId, {
             assets: [...snapshot.assets],
+            theme: snapshot.theme,
             change: {
               blockKinds: snapshot.lastMutation?.blockKinds ?? [],
               ...(snapshot.lastMutation?.operation
@@ -795,10 +821,12 @@ export function useFileLifecycle({
     snapshot.source,
     snapshot.sourceHash,
     snapshot.assets,
+    snapshot.theme,
     webRepository,
   ]);
 
   const openFile = async (file: File, handle: FileHandleLike | null = null) => {
+    if (host.embeddedTrial) return;
     if (webRepository) {
       await requestWebSwitch(async () => {
         if (!(await flushWeb()) && !discardSwitchRef.current) return;
@@ -860,6 +888,7 @@ export function useFileLifecycle({
     }
     if (host.kind === "web") {
       webGenerationRef.current += 1;
+      previewRef.current = null;
       setExportPreview(null);
     }
     try {
@@ -907,6 +936,7 @@ export function useFileLifecycle({
         result.document.markdown,
         result.document.payload.revision,
         result.document.payload.assets,
+        storedTheme(result.document.payload.settings),
       );
       await attachLocalInstance(result.document);
       notify(labels.fileOpened);
@@ -916,6 +946,7 @@ export function useFileLifecycle({
   };
 
   const chooseFile = async (fallback: () => void) => {
+    if (host.embeddedTrial) return;
     try {
       await fileAdapter.chooseFile(fallback, openFile);
     } catch {
@@ -926,8 +957,10 @@ export function useFileLifecycle({
   const embedImage = async (
     file: File,
     createPatch: (destination: string) => SourcePatch,
+    active?: () => boolean,
   ): Promise<boolean> => {
-    if (host.kind === "web" && !host.webTemplate?.available) {
+    if (host.embeddedTrial) return false;
+    if (host.kind === "web") {
       notify(labels.imageEmbeddingUnavailableMarkdown);
       return false;
     }
@@ -935,25 +968,23 @@ export function useFileLifecycle({
       notify(labels.imageUnsupported);
       return false;
     }
-    if (file.size > DEFAULT_FORMAT_BUDGETS.maxDecodedAssetBytes) {
+    if (!file.size || file.size > DEFAULT_FORMAT_BUDGETS.maxDecodedAssetBytes) {
       notify(labels.imageTooLarge);
       return false;
     }
     try {
-      const generation = webGenerationRef.current;
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes.length !== file.size) throw new Error("Incomplete image");
       const asset: YeliAsset = {
         data: encodeBase64(bytes),
         id: `sha256:${await sha256Bytes(bytes)}`,
         mimeType: file.type,
       };
-      if (generation !== webGenerationRef.current) return false;
       const patch = createPatch(`yeli-asset:${asset.id}`);
-      const upsert = snapshot.assets.some(
-        (candidate) => candidate.id === asset.id,
-      )
-        ? []
-        : [asset];
+      const existing = snapshot.assets.find((item) => item.id === asset.id);
+      if (existing && existing.mimeType !== file.type)
+        throw new Error("Image type mismatch");
+      const upsert = existing ? [] : [asset];
       const replacedAssetId = patch.expectedText.startsWith("yeli-asset:")
         ? patch.expectedText.slice("yeli-asset:".length)
         : undefined;
@@ -961,13 +992,23 @@ export function useFileLifecycle({
         ...(replacedAssetId ? { pruneAssetIds: [replacedAssetId] } : {}),
         upsert,
       });
-      const result = store.applyTransaction({
+      const transaction: DocumentTransaction = {
         ...(assetDelta ? { assetDelta } : {}),
         expectedRevision: patch.revision,
         expectedSourceHash: patch.sourceHash,
         operation: patch.operation,
         patches: [patch],
-      });
+      };
+      const current = () =>
+        (active?.() ?? true) &&
+        mountedRef.current &&
+        documentRef.current === document &&
+        store.getSnapshot().revision === snapshot.revision;
+      if (!current()) {
+        notify(labels.imageStale);
+        return false;
+      }
+      const result = applyDocumentTransaction(snapshot, transaction);
       if (!result.ok) {
         const budgetFailure = result.findings?.some(
           (finding) =>
@@ -977,14 +1018,85 @@ export function useFileLifecycle({
         notify(budgetFailure ? labels.imageTooLarge : labels.imageUnsupported);
         return false;
       }
-      notify(
-        host.kind === "web" ? labels.webImageSaveHint : labels.imageEmbedded,
-      );
+      // The confirmed external replacement must decode as a raster image,
+      // even if a truncated file happened to match the magic bytes.
+      if (active) {
+        const probe = new Image();
+        probe.src = `data:${asset.mimeType};base64,${asset.data}`;
+        await probe.decode();
+        if (!probe.naturalWidth || !probe.naturalHeight)
+          throw new Error("Invalid raster");
+      }
+      if (result.assets.length > DEFAULT_FORMAT_BUDGETS.maxAssetCount) {
+        notify(labels.imageTooLarge);
+        return false;
+      }
+      const saved = await createSavedArtifact({
+        payload: {
+          ...document.payload,
+          settings: withTheme(document.payload.settings, snapshot.theme),
+          assets: [...result.assets],
+        },
+        releaseTemplate: document.releaseTemplate,
+        revision: result.revision,
+        source: result.source,
+      });
+      if (!(await parseYeliArtifact(saved.artifact, {}, null)).ok) {
+        notify(labels.imageTooLarge);
+        return false;
+      }
+      if (!current() || !store.applyTransaction(transaction).ok) {
+        notify(labels.imageStale);
+        return false;
+      }
+      notify(labels.imageEmbedded);
       return true;
     } catch {
       notify(labels.imageUnsupported);
       return false;
     }
+  };
+
+  const prepareResourceChange = async (action: ResourceAction) => {
+    if (host.kind !== "artifact" || !document?.releaseTemplate)
+      throw Error("No template");
+    const current = () =>
+      mountedRef.current &&
+      documentRef.current === document &&
+      store.getSnapshot().revision === snapshot.revision &&
+      store.getSnapshot().assets === snapshot.assets;
+    const { transaction, after } = await resourceTransaction(
+      snapshot,
+      document.payload,
+      action,
+    );
+    const result = applyDocumentTransaction(snapshot, transaction);
+    if (
+      !result.ok ||
+      result.assets.length > DEFAULT_FORMAT_BUDGETS.maxAssetCount
+    )
+      throw Error("Invalid transaction");
+    const saved = await createSavedArtifact({
+      payload: {
+        ...document.payload,
+        settings: withTheme(document.payload.settings, snapshot.theme),
+        assets: [...result.assets],
+      },
+      releaseTemplate: document.releaseTemplate,
+      revision: result.revision,
+      source: result.source,
+    });
+    if (
+      !fitsLocalFileBudget(saved.bytes) ||
+      !(await parseYeliArtifact(saved.artifact, {}, null)).ok ||
+      !current()
+    )
+      throw Error("Invalid or stale artifact");
+    return {
+      after,
+      bytes: saved.bytes,
+      confirm: () => current() && store.applyTransaction(transaction).ok,
+    };
   };
 
   const buildCurrentPayload = async () => {
@@ -994,20 +1106,20 @@ export function useFileLifecycle({
       assets: [...snapshot.assets],
       docId: payload?.docId ?? newDocId(),
       revision: snapshot.revision,
-      settings: payload?.settings ?? {},
+      settings: withTheme(payload?.settings ?? {}, snapshot.theme),
       subtle: null,
     });
   };
 
   const buildCurrentArtifact = async () => {
-    const releaseTemplate =
-      host.kind === "web" && host.webTemplate?.available
-        ? host.webTemplate.artifact
-        : document?.releaseTemplate;
-    if (!document || !releaseTemplate) return null;
+    if (!document?.releaseTemplate) return null;
     return createSavedArtifact({
-      payload: { ...document.payload, assets: [...snapshot.assets] },
-      releaseTemplate,
+      payload: {
+        ...document.payload,
+        settings: withTheme(document.payload.settings, snapshot.theme),
+        assets: [...snapshot.assets],
+      },
+      releaseTemplate: document.releaseTemplate,
       revision: snapshot.revision,
       source: snapshot.source,
     });
@@ -1016,10 +1128,7 @@ export function useFileLifecycle({
   const prepareSaveDisclosure = async () => {
     setSaveDisclosureLoading(true);
     try {
-      if (
-        saveKindForHost(host) === "markdown" &&
-        snapshot.assets.length === 0
-      ) {
+      if (saveKindForHost(host) === "markdown") {
         if (!document) {
           setSaveDisclosure(null);
           return;
@@ -1030,6 +1139,7 @@ export function useFileLifecycle({
           snapshot.dirty,
         );
         setSaveDisclosure({
+          revision: snapshot.revision,
           currentBytes: disclosure.currentBytes,
           currentFileFits: fitsLocalFileBudget(disclosure.currentBytes),
           documentFingerprint: disclosure.documentFingerprint,
@@ -1069,6 +1179,7 @@ export function useFileLifecycle({
       const projectedBytes =
         !hasCurrentYeli || snapshot.dirty ? result.bytes : null;
       setSaveDisclosure({
+        revision: snapshot.revision,
         currentBytes,
         currentFileFits:
           currentBytes === null ? null : fitsLocalFileBudget(currentBytes),
@@ -1104,7 +1215,10 @@ export function useFileLifecycle({
       bytes: result.bytes,
       fingerprint,
     };
-    if (store.getSnapshot().sourceHash === result.payload.manifest.sourceHash) {
+    if (
+      store.getSnapshot().revision === result.payload.revision &&
+      store.getSnapshot().sourceHash === result.payload.manifest.sourceHash
+    ) {
       store.markClean();
     }
     if (localInstanceId) {
@@ -1113,9 +1227,11 @@ export function useFileLifecycle({
           localInstanceId,
           fingerprint,
         );
-        await repositoryRef.current.discardRecovery(localInstanceId);
+        if (!store.getSnapshot().dirty)
+          await repositoryRef.current.discardRecovery(localInstanceId);
         await repositoryRef.current.recordVersion(localInstanceId, {
           assets: result.payload.assets,
+          theme: storedTheme(result.payload.settings),
           change: {
             blockKinds: snapshot.lastMutation?.blockKinds ?? [],
             ...(snapshot.lastMutation?.operation
@@ -1169,12 +1285,14 @@ export function useFileLifecycle({
         setLocalInstanceId(fork.localInstanceId);
         await repository.saveRecovery(fork.localInstanceId, {
           assets: result.payload.assets,
+          theme: storedTheme(result.payload.settings),
           revision: result.payload.revision,
           source,
           sourceHash: result.payload.manifest.sourceHash,
         });
         await repository.recordVersion(fork.localInstanceId, {
           assets: result.payload.assets,
+          theme: storedTheme(result.payload.settings),
           change: {
             blockKinds: snapshot.lastMutation?.blockKinds ?? [],
             ...(snapshot.lastMutation?.operation
@@ -1375,12 +1493,6 @@ export function useFileLifecycle({
     try {
       if (webRepository) await flushWeb();
       if (saveKindForHost(host) === "markdown") {
-        if (snapshot.assets.length > 0 && host.webTemplate?.available) {
-          const downloaded = await exportYeli();
-          setSaveStatus(downloaded ? "idle" : "error");
-          if (downloaded) notify(labels.saveDownloaded);
-          return;
-        }
         if (rejectMarkdownAssets(snapshot)) return;
         if (!document) {
           setSaveStatus("error");
@@ -1509,7 +1621,6 @@ export function useFileLifecycle({
 
   const exportMarkdown = () => {
     const current = store.getSnapshot();
-    if (host.kind === "web" && rejectMarkdownAssets(current)) return;
     const output = createMarkdownExport(
       current.source,
       indexFrontmatter(current.source).metadata.title,
@@ -1529,6 +1640,7 @@ export function useFileLifecycle({
       docId: payload?.docId,
       payload: payload ? structuredClone(payload) : undefined,
       assets: structuredClone([...current.assets]),
+      theme: current.theme,
       source: current.source,
       revision: current.revision,
       sourceHash: current.sourceHash,
@@ -1561,7 +1673,7 @@ export function useFileLifecycle({
       assets: captured.assets,
       docId: captured.docId ?? newDocId(),
       revision: captured.revision,
-      settings: captured.payload?.settings ?? {},
+      settings: withTheme(captured.payload?.settings ?? {}, captured.theme),
       subtle: null,
     });
   const templateFailureLabels: Record<WebTemplateFailure, string> = {
@@ -1578,16 +1690,20 @@ export function useFileLifecycle({
     : templateFailureLabels[webTemplate?.reason ?? "missing"];
 
   const exportYeli = async () => {
-    if (host.kind !== "web") return false;
+    if (host.kind !== "web") return;
     if (!webTemplate?.available) {
       notify(yeliExportUnavailable!);
-      return false;
+      return;
     }
     const captured = captureExport();
     try {
       const payload = captured.payload ?? (await buildExportPayload(captured));
       const result = await createSavedArtifact({
-        payload: { ...payload, assets: captured.assets },
+        payload: {
+          ...payload,
+          settings: withTheme(payload.settings, captured.theme),
+          assets: captured.assets,
+        },
         releaseTemplate: webTemplate.artifact,
         revision: captured.revision,
         source: captured.source,
@@ -1603,7 +1719,7 @@ export function useFileLifecycle({
         throw new Error(
           "The complete export is not a valid current Yeli artifact",
         );
-      if (!acceptExport(captured)) return false;
+      if (!acceptExport(captured)) return;
       downloadText(
         result.artifact,
         safeDocumentFilename(
@@ -1612,10 +1728,8 @@ export function useFileLifecycle({
         ),
         "text/html;charset=utf-8",
       );
-      return true;
     } catch {
       if (sameExportSession(captured)) notify(labels.exportFailed);
-      return false;
     }
   };
 
@@ -1624,16 +1738,36 @@ export function useFileLifecycle({
     try {
       const payload = await buildExportPayload(captured);
       if (!acceptExport(captured)) return;
+      previewRef.current = { captured, payload };
       setExportPreview(
-        createStaticHtmlExport(payload, captured.source, labels),
+        createStaticHtmlExport(payload, captured.source, labels, layout),
       );
     } catch {
       if (sameExportSession(captured)) notify(labels.exportFailed);
     }
   };
 
+  const changeLayout = (next: PrintLayout) => {
+    const preview = previewRef.current;
+    if (!preview || !acceptExport(preview.captured)) return;
+    previewRef.current = { ...preview };
+    setLayout(next);
+    setExportPreview(
+      createStaticHtmlExport(
+        preview.payload,
+        preview.captured.source,
+        labels,
+        next,
+      ),
+    );
+  };
   const downloadStaticExport = () => {
-    if (!exportPreview) return;
+    if (
+      !exportPreview ||
+      !previewRef.current ||
+      !acceptExport(previewRef.current.captured)
+    )
+      return;
     downloadText(
       exportPreview.html,
       exportPreview.filename,
@@ -1641,13 +1775,28 @@ export function useFileLifecycle({
     );
   };
 
+  const printPreview = async () => {
+    const preview = previewRef.current;
+    if (!preview || !exportPreview || !acceptExport(preview.captured)) return;
+    try {
+      const result = await printStaticHtml(
+        exportPreview.html,
+        globalThis.document,
+        () =>
+          exportIsCurrent(preview.captured) && previewRef.current === preview,
+      );
+      if (result === "stale") notify(labels.exportStale);
+    } catch {
+      notify(labels.printFailed);
+    }
+  };
   const print = async () => {
     const captured = captureExport();
     try {
       const payload = await buildExportPayload(captured);
       if (!acceptExport(captured)) return;
       const result = await printStaticHtml(
-        createStaticHtmlExport(payload, captured.source, labels).html,
+        createStaticHtmlExport(payload, captured.source, labels, layout).html,
         globalThis.document,
         () => exportIsCurrent(captured),
       );
@@ -1690,6 +1839,7 @@ export function useFileLifecycle({
       const record = () =>
         repositoryRef.current.recordVersion(instanceId, {
           assets: [...current.assets],
+          theme: current.theme,
           change: {
             blockKinds: current.lastMutation?.blockKinds ?? [],
             operation: "history:restore",
@@ -1761,6 +1911,7 @@ export function useFileLifecycle({
       available.source,
       available.assets ?? current.assets,
       "history:restore",
+      available.theme ?? null,
     );
     if (!result?.ok) {
       notify(
@@ -1783,6 +1934,7 @@ export function useFileLifecycle({
       recovery.source,
       recovery.assets ?? snapshot.assets,
       "recovery:restore",
+      recovery.theme ?? null,
     );
     if (result && !result.ok) {
       notify(labels.recoveryRestoreRejected);
@@ -1953,14 +2105,10 @@ export function useFileLifecycle({
         createWebSession(choice.disk, choice.session.filename, choice.handle),
       );
     },
-    canEmbedImages: host.kind === "artifact" || !!host.webTemplate?.available,
-    canDirectSave:
-      fileHandle !== null &&
-      !(host.kind === "web" && snapshot.assets.length > 0),
-    saveKind:
-      host.kind === "web" && snapshot.assets.length > 0
-        ? ("artifact" as const)
-        : saveKindForHost(host),
+    canEmbedImages: host.kind === "artifact" && !host.embeddedTrial,
+    prepareResourceChange,
+    buildCurrentArtifact,
+    canDirectSave: fileHandle !== null,
     chooseFile,
     conflict,
     confirmOverwrite,
@@ -1972,6 +2120,9 @@ export function useFileLifecycle({
     yeliExportUnavailable,
     exportYeli,
     exportMarkdown,
+    layout,
+    changeLayout,
+    printPreview,
     exportPreview,
     fileName,
     embedImage,
@@ -1994,13 +2145,17 @@ export function useFileLifecycle({
     save,
     saveConflictCopy,
     saveDisclosure:
-      saveDisclosure?.sourceHash === snapshot.sourceHash &&
+      saveDisclosure?.revision === snapshot.revision &&
+      saveDisclosure.sourceHash === snapshot.sourceHash &&
       saveDisclosure.documentFingerprint === (document?.fingerprint ?? null)
         ? saveDisclosure
         : null,
     saveDisclosureLoading,
     saveStatus,
-    setExportPreview,
+    setExportPreview: (value: null) => {
+      previewRef.current = null;
+      setExportPreview(value);
+    },
     setHistoryOpen,
     setInvalidFile,
     versions,

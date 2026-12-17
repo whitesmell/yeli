@@ -33,6 +33,7 @@ if (args.length === 1 && args[0] === "--version") {
           "replace",
           "patch",
           "metadata",
+          "theme",
           "refresh",
           "validate",
           "render",
@@ -51,7 +52,7 @@ if (args.length === 1 && args[0] === "--version") {
           ),
         },
         mutations:
-          "Require --expected-hash or --expected-revision from a fresh pre-read; verify shell.stable and shell.markerCount in the receipt.",
+          "Use --expected-revision for theme. Other mutations require --expected-hash or --expected-revision from a fresh pre-read; verify shell.stable and shell.markerCount in the receipt.",
         creation:
           "import requires a separately obtained trusted --template and a new --output path; no template is bundled or downloaded.",
       },

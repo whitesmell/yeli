@@ -27,6 +27,7 @@ export type HostOpenResult =
     };
 
 export interface YeliHost {
+  embeddedTrial?: boolean;
   fileAdapter: HostFileAdapter;
   initialResult: HostOpenResult;
   kind: YeliHostKind;

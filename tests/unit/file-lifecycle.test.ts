@@ -182,7 +182,7 @@ async function openAndEdit(source = "# Changed\r\n") {
 
 describe("web Markdown file lifecycle", () => {
   it.each([en, zhCN])(
-    "rejects image embedding without a trusted template before reading or changing the document ($image)",
+    "rejects image embedding before reading or changing the document ($image)",
     async (labels) => {
       const original = "![Example](./example.gif)\n";
       const panel = await mountLifecycle(undefined, labels);
@@ -636,6 +636,117 @@ describe("artifact lifecycle regression", () => {
     };
   }
 
+  it("keeps a newer same-source theme dirty when an older direct save closes", async () => {
+    const { panel, handle, file, write } = await openArtifact();
+    const original = panel.store.getSnapshot();
+    const choose = (id: string) =>
+      panel.store.replaceDocument(
+        original.source,
+        original.assets,
+        "document:theme",
+        id,
+      );
+    act(() => {
+      choose("report");
+    });
+    await act(async () => panel.lifecycle.prepareSaveDisclosure());
+    expect(panel.lifecycle.saveDisclosure).not.toBeNull();
+    handle.createWritable = () =>
+      Promise.resolve({
+        write,
+        close: () => {
+          choose("manuscript");
+          return Promise.resolve();
+        },
+      });
+    await act(async () => panel.lifecycle.save());
+    expect(panel.store.getSnapshot()).toMatchObject({
+      sourceHash: original.sourceHash,
+      theme: "manuscript",
+      dirty: true,
+    });
+    expect(panel.lifecycle.saveDisclosure).toBeNull();
+    expect(await parseYeliArtifact(await file().text())).toMatchObject({
+      ok: true,
+      payload: { settings: { theme: "report" } },
+    });
+    const recovery = vi.spyOn(
+      LocalDocumentRepository.prototype,
+      "saveRecovery",
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(1500).then(() => {}));
+    expect(recovery).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        theme: "manuscript",
+        sourceHash: original.sourceHash,
+      }),
+    );
+    await act(async () => panel.lifecycle.openHistory());
+    const saved = panel.lifecycle.versions.find((v) => v.theme === "report")!;
+    expect(saved).toBeDefined();
+    await act(async () => {
+      expect(
+        await panel.lifecycle.restoreVersion(saved, panel.store.getSnapshot()),
+      ).toBe(true);
+    });
+    expect(panel.store.getSnapshot().theme).toBe("report");
+    act(() => {
+      panel.store.undo();
+    });
+    expect(panel.store.getSnapshot().theme).toBe("manuscript");
+  });
+
+  it("keeps cleanup previews read-only and discards stale confirmations", async () => {
+    const { panel } = await openArtifact();
+    await act(async () => {
+      panel.store.replaceDocument("Body", [imageAsset], "test");
+      await Promise.resolve();
+    });
+    const action = { kind: "remove" as const, id: imageAsset.id };
+    const before = panel.store.getSnapshot();
+    const preview = await panel.lifecycle.prepareResourceChange(action);
+    expect(panel.store.getSnapshot()).toBe(before);
+    expect(preview.after).toBe(0);
+    await act(async () => {
+      panel.store.replaceSource(imageSource);
+      await Promise.resolve();
+    });
+    expect(preview.confirm()).toBe(false);
+    await expect(
+      panel.lifecycle.prepareResourceChange(action),
+    ).rejects.toThrow();
+    expect(panel.store.getSnapshot()).toMatchObject({
+      source: imageSource,
+      assets: [imageAsset],
+    });
+  });
+
+  it("rejects expired or cancelled image reads before committing any bytes", async () => {
+    const { panel } = await openArtifact();
+    const source = "![Example](./example.gif)\n";
+    await act(async () => {
+      panel.store.replaceSource(source);
+      await Promise.resolve();
+    });
+    const block = panel.store.getSnapshot().projection.blocks[0]!;
+    const file = new File([imageBytes], "photo.gif", { type: "image/gif" });
+    const createPatch = (target: string) =>
+      createConstructPatch(block, { kind: "image-target" }, target);
+    const embed = panel.lifecycle.embedImage;
+    expect(await embed(file, createPatch, () => false)).toBe(false);
+    act(() => {
+      panel.store.replaceDocument(source, [], "document:theme", "report");
+    });
+    expect(await embed(file, createPatch)).toBe(false);
+    expect(panel.store.getSnapshot()).toMatchObject({
+      source,
+      assets: [],
+      theme: "report",
+    });
+    expect(panel.notify).toHaveBeenCalledWith(en.imageStale);
+  });
+
   it("still embeds image bytes in artifact saves and reopens them intact", async () => {
     const { panel, file } = await openArtifact();
     await act(async () => {
@@ -814,112 +925,6 @@ async function webExportHost() {
 }
 
 describe("web portable and print export", () => {
-  it("does not insert an image into another document after a slow file read", async () => {
-    const { host } = await webExportHost();
-    host.webSessions = new WebSessionRepository(new MemoryStorageAdapter());
-    const panel = await mountLifecycle(host);
-    await act(async () =>
-      panel.lifecycle.openFile(new File(["![Example]()\n"], "first.md")),
-    );
-    const block = panel.store.getSnapshot().projection.blocks[0]!;
-    const file = new File([imageBytes], "example.gif", { type: "image/gif" });
-    const read = file.arrayBuffer.bind(file);
-    let finish!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    vi.spyOn(file, "arrayBuffer").mockImplementation(async () => {
-      await gate;
-      return read();
-    });
-    const createPatch = vi.fn((destination: string) =>
-      createConstructPatch(block, { kind: "image-target" }, destination),
-    );
-    const pending = panel.lifecycle.embedImage(file, createPatch);
-    await act(async () =>
-      panel.lifecycle.openFile(new File(["![Example]()\n"], "second.md")),
-    );
-    const before = panel.store.getSnapshot();
-    await act(async () => {
-      finish();
-      expect(await pending).toBe(false);
-    });
-    expect(createPatch).not.toHaveBeenCalled();
-    expect(panel.store.getSnapshot()).toBe(before);
-    expect(panel.store.getSnapshot().assets).toEqual([]);
-  });
-
-  it.each([false, true])(
-    "selects an online image and saves a complete Yeli copy without overwriting Markdown (copy=%s)",
-    async (copy) => {
-      const { host, artifact } = await webExportHost();
-      const panel = await mountLifecycle(host);
-      const connected = markdownHandle("![Example]()\n");
-      await act(async () =>
-        panel.lifecycle.openFile(connected.file(), connected.handle),
-      );
-      const block = panel.store.getSnapshot().projection.blocks[0]!;
-      await act(async () => {
-        expect(
-          await panel.lifecycle.embedImage(
-            new File([imageBytes], "example.gif", { type: "image/gif" }),
-            (destination) =>
-              createConstructPatch(
-                block,
-                { kind: "image-target" },
-                destination,
-              ),
-          ),
-        ).toBe(true);
-      });
-      expect(panel.lifecycle.canEmbedImages).toBe(true);
-      expect(panel.lifecycle.canDirectSave).toBe(false);
-      expect(panel.store.getSnapshot()).toMatchObject({
-        source: imageSource,
-        assets: [imageAsset],
-        dirty: true,
-      });
-      expect(panel.notify).toHaveBeenLastCalledWith(en.webImageSaveHint);
-      act(() => panel.lifecycle.exportMarkdown());
-      expect(panel.download).not.toHaveBeenCalled();
-      expect(panel.notify).toHaveBeenLastCalledWith(
-        en.saveMarkdownAssetsUnsupported,
-      );
-      await act(async () => panel.lifecycle.prepareSaveDisclosure());
-      const disclosure = panel.lifecycle.saveDisclosure;
-      expect(disclosure?.currentBytes).toBeNull();
-
-      await act(async () => panel.lifecycle.save(copy));
-
-      const [text, filename] = panel.download.mock.calls[0]!;
-      expect(filename).toBe("document.yeli.html");
-      expect(await parseYeliArtifact(text)).toMatchObject({
-        ok: true,
-        markdown: imageSource,
-        payload: { assets: [imageAsset] },
-      });
-      expect(projectShell(text).hash).toBe(projectShell(artifact).hash);
-      expect(disclosure?.projectedBytes).toBe(
-        new TextEncoder().encode(text).byteLength,
-      );
-      expect(connected.write).not.toHaveBeenCalled();
-      expect(await connected.file().text()).toBe("![Example]()\n");
-      expect(panel.store.getSnapshot().dirty).toBe(true);
-      expect(panel.notify).toHaveBeenLastCalledWith(en.saveDownloaded);
-
-      act(() => {
-        panel.store.undo();
-      });
-      expect(panel.store.getSnapshot().assets).toEqual([]);
-      expect(panel.lifecycle.canDirectSave).toBe(true);
-      act(() => {
-        panel.store.redo();
-      });
-      expect(panel.store.getSnapshot().assets).toEqual([imageAsset]);
-      expect(panel.lifecycle.canDirectSave).toBe(false);
-    },
-  );
-
   it("exports the committed payload without changing handles, dirty, undo or recovery", async () => {
     const { host, artifact } = await webExportHost();
     const panel = await mountLifecycle(host);
@@ -999,7 +1004,7 @@ describe("web portable and print export", () => {
     );
     let pending!: Promise<void>;
     await act(async () => {
-      pending = panel.lifecycle.exportYeli().then(() => undefined);
+      pending = panel.lifecycle.exportYeli();
       await Promise.resolve();
     });
     act(() => {
@@ -1106,7 +1111,7 @@ describe("web portable and print export", () => {
       act(() => {
         pending =
           kind === "yeli"
-            ? panel.lifecycle.exportYeli().then(() => undefined)
+            ? panel.lifecycle.exportYeli()
             : kind === "html"
               ? panel.lifecycle.generateStaticExport()
               : panel.lifecycle.print();

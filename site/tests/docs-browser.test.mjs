@@ -5,7 +5,7 @@ import http from "node:http";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { chromium, firefox, expect } from "@playwright/test";
+import { chromium, firefox, webkit, expect } from "@playwright/test";
 import { extractDocument } from "../../src/agent/operations.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
@@ -49,9 +49,15 @@ test(
     try {
       for (const [engine, type] of [
         ["chromium", chromium],
-        ["firefox", firefox],
+        process.env.YELI_SITE_SECOND_BROWSER === "webkit"
+          ? ["webkit", webkit]
+          : ["firefox", firefox],
       ]) {
-        const browser = await type.launch();
+        const browser = await type.launch(
+          engine === "firefox" && process.env.YELI_FIREFOX_EXECUTABLE
+            ? { executablePath: process.env.YELI_FIREFOX_EXECUTABLE }
+            : {},
+        );
         try {
           for (const transport of ["http", "file"]) {
             for (const locale of ["zh-CN", "en"]) {

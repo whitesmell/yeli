@@ -2,7 +2,9 @@
 
 ## Read comfortably
 
-Switch to Preview to hide writing tools and use the outline to navigate. Open More and choose Font size, Page width or Focus directly in its View section. Font size has three settings; width offers default, wide and full. These settings change layout without rewriting Markdown.
+Switch to Read to hide writing tools and use the outline to navigate. Open More and choose Font size, Page width or Focus in its View section. Font size has three settings. Width offers default, wide and full. These settings change layout without rewriting Markdown.
+
+Scroll sideways inside a wide table on narrow screens. Images keep their original proportions. Double-click an image or focus it and press Enter to enlarge it. Follow a footnote number to its note and use the return link to jump back.
 
 Focus hides supporting panels so you can work with fewer distractions. Exit it to resume the previous workspace. There is no document-configured theme plugin or online font service to install.
 

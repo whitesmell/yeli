@@ -157,9 +157,15 @@
 
   .advanced-grid.split {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
   }
 
   .advanced-grid.split .source-editor {
-    display: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .advanced-grid.split .cm-editor {
+    min-height: 0;
   }
 }

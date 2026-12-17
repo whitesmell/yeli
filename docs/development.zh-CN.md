@@ -39,6 +39,17 @@ npm run dev
 `npm run build:site` 与 `npm run check:site`。官网示例和手册模板使用这次
 起始文件的精确字节。参见[官网开发说明](../site/README.md)。
 
+双语构建完成后运行 `npm run benchmark:report`，可追加 `-- <起始文件目录>`。
+脚本测量起始文件与合成夜读报告的完整字节数。在离线 Chromium 中，每种语言预热一次，
+再用五个独立上下文取中位数。计时覆盖打开至首图解码、切换至编辑画布和导出预览框架挂载。
+最后一项不含框架内部内容加载。请在同一机器、其他测试空闲时比较。
+
+`npm run test:print` 使用 Chromium 和 Poppler 的 `pdftotext`、`pdfimages`、`pdfinfo` 和 `pdftoppm`，
+拦截系统打印请求，核对打印框架与下载的静态 HTML，并检查实际生成的 A4 和 Letter PDF。
+覆盖默认设置和 CSS 纸型，以 144 dpi 测量四边实际留白，并核对跨页表格、长代码与图片。可将 `YELI_PDF_EVIDENCE` 指向已有本地目录保留两份指定纸型的 PDF。
+`tests/browser/delivery.spec.ts` 的交接用例在每个浏览器项目中用 Node helper 和真实编辑界面操作合成文件，
+仅验证确定性的文件互操作，不代表多模型认证。
+
 `npm run validate:single` 默认校验中文示例版；
 `npm run validate:single -- --locale en` 校验英文示例版；
 `npm run validate:single -- --empty` 校验空白版。
@@ -114,6 +125,32 @@ npm run test:fidelity
 ```sh
 npx playwright install chromium firefox webkit
 ```
+
+### 在 macOS 上隔离运行 Firefox
+
+在 macOS 27.2.1 arm64 上，随附的 Firefox 153 即使用新建配置也会在自动化管道就绪前超时。
+可保留仓库锁定的测试运行器，另装官方 Playwright Firefox 162（构建 1586）。
+在仓库根目录完成 `npm ci` 和上面的浏览器安装后执行以下命令。
+只有 Firefox 项目和站点的 Firefox 测试会读取 `YELI_FIREFOX_EXECUTABLE`，
+该变量应指向可信的 Playwright Firefox 可执行文件绝对路径。
+
+```sh
+export YELI_FF_TOOLS="$PWD/node_modules/.cache/yeli-firefox-1.66.0"
+mkdir -p "$YELI_FF_TOOLS"
+npm install --prefix "$YELI_FF_TOOLS" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.66.0
+PLAYWRIGHT_BROWSERS_PATH="$YELI_FF_TOOLS/browsers" "$YELI_FF_TOOLS/node_modules/.bin/playwright" install firefox
+export YELI_FIREFOX_EXECUTABLE="$(PLAYWRIGHT_BROWSERS_PATH="$YELI_FF_TOOLS/browsers" node -p 'require(process.env.YELI_FF_TOOLS + "/node_modules/playwright").firefox.executablePath()')"
+test -x "$YELI_FIREFOX_EXECUTABLE"
+npm run verify:site
+npm run build:single:advanced
+YELI_TEST_ADVANCED=1 npx playwright test --workers=4 --retries=0
+npm run test:site
+YELI_SITE_SECOND_BROWSER=webkit npm run test:site
+```
+
+安装工具和浏览器都放在项目已忽略的缓存中。`npm ci` 清除缓存后需重新安装。
+换终端时重新执行两条 export 即可复用。执行
+`unset YELI_FIREFOX_EXECUTABLE YELI_FF_TOOLS` 恢复随附版本。两种方式都不改个人浏览器资料。
 
 平台限制和日期化 WebKit 证据见[浏览器支持](browser-support.md)与
 [发布说明](releasing.md)。设备模拟不代表真机或品牌 Safari 覆盖。

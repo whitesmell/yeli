@@ -31,6 +31,7 @@ export function SourceEditor({
   useEffect(() => {
     const parent = parentRef.current;
     if (!parent) return;
+    let compositionDepth = 0;
 
     const flushPendingSource = () => {
       if (writeTimerRef.current !== null) {
@@ -53,30 +54,57 @@ export function SourceEditor({
       EditorView.contentAttributes.of({ "aria-label": labelRef.current }),
       EditorView.lineWrapping,
       EditorView.domEventHandlers({
+        // Mobile EditContext can coalesce multiple Enter keys in one
+        // animation frame. Commit each cancellable paragraph event once.
+        beforeinput: (event, currentView) => {
+          if (
+            event.inputType !== "insertParagraph" ||
+            !event.cancelable ||
+            event.isComposing ||
+            compositionDepth ||
+            currentView.composing ||
+            !("editContext" in currentView.contentDOM) ||
+            !currentView.contentDOM.editContext
+          )
+            return false;
+          currentView.dispatch({
+            ...currentView.state.replaceSelection("\n"),
+            scrollIntoView: true,
+            userEvent: "input.type",
+          });
+          return true;
+        },
         focus: (_event, currentView) => {
           currentView.dispatch({
             effects: presentationEffect({ mode: "smart", focused: true }),
           });
         },
         blur: (_event, currentView) => {
+          if (compositionDepth) {
+            compositionDepth = 0;
+            schedulePendingSource(0);
+          }
           currentView.dispatch({
             effects: presentationEffect({ mode: "smart", focused: false }),
           });
         },
         compositionstart: () => {
+          compositionDepth++;
           if (writeTimerRef.current !== null) {
             window.clearTimeout(writeTimerRef.current);
             writeTimerRef.current = null;
           }
         },
         compositionend: () => {
-          schedulePendingSource(0);
+          // Gecko may deliver another composition inside the current one.
+          compositionDepth = Math.max(0, compositionDepth - 1);
+          if (!compositionDepth) schedulePendingSource(0);
         },
       }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
           pendingSourceRef.current = update.state.doc.toString();
-          if (update.view.composing) return;
+          if (compositionDepth || update.view.composing) return;
           schedulePendingSource();
         }
       }),

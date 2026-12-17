@@ -3,6 +3,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { catalog, chapterSource } from "./build-docs.mjs";
+import { buildReport } from "./report.mjs";
+import { parseYeliArtifact } from "../../src/format/parse.ts";
+import { projectShell } from "../../src/integrity/shell-projection.ts";
 import { validateWebTemplate } from "../../src/host/web-template.ts";
 import { validateArtifactContentPolicy } from "../../src/integrity/content-policy.ts";
 
@@ -39,10 +42,13 @@ if (!requireFile("LICENSE").equals(fs.readFileSync(path.join(root, "LICENSE"))))
   fail("project license differs from the root LICENSE");
 if (!homepage.equals(chineseAlias))
   fail("index.html and Yeli_首页.html differ");
-if (!homepage.includes('heroLine2: "For you. And AI."')) {
+if (
+  !homepage.includes('heroLine1: "One Markdown file."') ||
+  !homepage.includes('heroLine2: "Its own editor."')
+) {
   fail("English slogan is not present");
 }
-if (!homepage.includes("Markdown 编辑器。"))
+if (!homepage.includes("一份 Markdown，") || !homepage.includes("自带编辑器。"))
   fail("Chinese slogan is not present");
 if (!homepage.includes('href="sample.zh-CN.yeli.html"')) {
   fail("homepage does not link the Chinese sample");
@@ -96,6 +102,34 @@ for (const file of [
 
 const docs = JSON.parse(requireFile("docs/manifest.json").toString("utf8"));
 const hash = (data) => createHash("sha256").update(data).digest("hex");
+if (
+  !homepage.includes('href="report.zh-CN.yeli.html"') ||
+  release.reports?.length !== 2
+)
+  fail("missing flagship reports");
+for (const locale of ["zh-CN", "en"]) {
+  const file = `report.${locale}.yeli.html`;
+  const record = release.reports.find((r) => r.locale === locale);
+  const bytes = requireFile(file);
+  const artifact = bytes.toString("utf8");
+  const starter = requireFile(`sample.${locale}.yeli.html`).toString("utf8");
+  const parsed = await parseYeliArtifact(artifact);
+  if (
+    record?.file !== file ||
+    record.bytes !== bytes.length ||
+    record.sha256 !== hash(bytes) ||
+    !parsed.ok ||
+    parsed.freshness.manifest.status !== "fresh" ||
+    parsed.payload.manifest.metadata.lang !== locale ||
+    parsed.payload.assets.length !== 1 ||
+    parsed.payload.manifest.assetReferences[0] !==
+      parsed.payload.assets[0].id ||
+    !validateArtifactContentPolicy(artifact).ok ||
+    projectShell(artifact).hash !== projectShell(starter).hash ||
+    artifact !== (await buildReport(locale, starter)).artifact
+  )
+    fail(`invalid or stale report: ${file}`);
+}
 if (docs.chapters.length !== catalog.chapters.length * catalog.locales.length)
   fail("incomplete bilingual curriculum");
 for (const chapter of docs.chapters) {

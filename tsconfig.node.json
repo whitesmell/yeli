@@ -24,6 +24,7 @@
     "src/document/manifest.ts",
     "src/document/model.ts",
     "src/document/schema.ts",
+    "src/document/theme.ts",
     "src/document/starter.ts",
     "src/document/starter-en.ts",
     "src/document/starter-locale.ts",

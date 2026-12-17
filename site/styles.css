@@ -263,9 +263,46 @@ a svg {
   font-weight: 400;
 }
 .hero-subtitle.agent-invitation {
-  display: block;
-  width: min(660px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  width: min(590px, 100%);
   margin-inline: auto;
+  text-align: left;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: #102443;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.report-guide {
+  margin: 14px auto 0;
+  color: #e4edfc;
+  font-size: clamp(15px, 1.4vw, 20px);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.agent-invitation label {
+  color: white;
+  font-weight: 600;
+}
+.agent-invitation .button {
+  grid-area: 1 / 2 / 3 / 3;
+  padding: 8px 14px;
+  font-size: 13px;
+  min-height: 38px;
+  gap: 8px;
+}
+@media (max-width: 540px) {
+  .hero-subtitle.agent-invitation {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .agent-invitation textarea {
+    text-align: center;
+  }
 }
 .agent-invitation textarea {
   display: block;
@@ -276,7 +313,7 @@ a svg {
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: center;
+  text-align: inherit;
   resize: none;
 }
 .agent-invitation textarea:focus-visible {
@@ -536,6 +573,49 @@ a svg {
 }
 .quiet-link:hover {
   text-decoration: underline;
+}
+.handoff {
+  margin: 24px 0 36px;
+  padding: clamp(18px, 3vw, 36px);
+  border: 1px solid #d9e0eb;
+  border-radius: 18px;
+  background: #f6f8fb;
+  color: #102342;
+}
+.handoff h3 {
+  margin: 0;
+  font-size: clamp(20px, 2vw, 26px);
+}
+.handoff p {
+  max-width: 78ch;
+  margin: 12px 0;
+  color: #42546a;
+  line-height: 1.7;
+}
+.handoff-files {
+  display: flex;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  margin: 22px 0;
+}
+.handoff a {
+  color: #184d88;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 600;
+}
+.handoff summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.handoff pre {
+  font-size: 13px;
+  background: #11223c;
+  color: #e3f1ff;
+  padding: 16px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .pipeline {
   display: grid;
@@ -2164,7 +2244,8 @@ body:has(dialog[open]) {
 @media (min-width: 721px) and (min-height: 540px) and (min-aspect-ratio: 1/1) {
   .hero {
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-height: 620px;
     height: calc(min(100svh, 1000px) - 78px);
   }
   .site-header .nav {
@@ -2332,5 +2413,46 @@ body:has(dialog[open]) {
   }
   .footer-languages button {
     font-size: 9px;
+  }
+}
+
+.trial-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin: 0 0 20px;
+}
+.trial-controls p {
+  flex: 1 1 300px;
+  color: var(--body);
+  line-height: 1.6;
+  font-size: 14px;
+}
+#start-trial {
+  border: 1px solid var(--blue);
+  color: white;
+  background: var(--blue);
+  border-radius: 8px;
+  padding: 12px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#trial iframe {
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(460px, 78vh, 840px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#trial iframe:focus-visible {
+  outline: 3px solid var(--blue);
+}
+@media (max-width: 600px) {
+  #trial {
+    margin-inline: calc(50% - 50vw);
+  }
+  #trial iframe {
+    border-radius: 0;
   }
 }

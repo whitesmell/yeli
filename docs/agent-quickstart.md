@@ -187,6 +187,10 @@ Example task:
 Whether a particular Agent auto-discovers this Skill needs platform-specific
 verification; providing the file explicitly is the fallback.
 
+## Set a portable theme
+
+After a fresh pre-read, substitute its revision for 7 in `yeli theme notes.yeli.html --id report --expected-revision 7`. Supported IDs are `yeli`, `report` and `manuscript`. Revision advances while Markdown and its hash stay fixed. A hash alone cannot guard this operation. On conflict, re-read before deciding whether to reapply.
+
 ## Export and trust
 
 ```sh

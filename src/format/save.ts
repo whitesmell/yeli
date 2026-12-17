@@ -1,4 +1,5 @@
 import { sha256Fallback } from "../document/freshness.ts";
+import { normalizeLocale } from "../i18n/locale.ts";
 import {
   createDocumentPayload,
   type YeliDocumentPayload,
@@ -93,7 +94,11 @@ export async function createSavedArtifact(
   }
   const artifact = spliceStaticPreviewHtml(
     spliced.artifact,
-    buildStaticPreviewHtml(payload, options.source),
+    buildStaticPreviewHtml(
+      payload,
+      options.source,
+      normalizeLocale(payload.manifest.metadata.lang) ?? "zh-CN",
+    ),
   );
   return {
     artifact,

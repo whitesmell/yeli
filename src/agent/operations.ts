@@ -1,3 +1,4 @@
+import { isThemeId } from "../document/theme.ts";
 import {
   CORE_METADATA_KEYS,
   patchFrontmatter,
@@ -43,6 +44,7 @@ import {
   YeliOperationError,
   patchArtifactLines,
   refreshArtifact,
+  setArtifactTheme,
   replaceArtifactMarkdown,
   validateYeliArtifact,
   validateYeliPayload,
@@ -93,6 +95,7 @@ export interface AgentDocumentSnapshot {
     payload: { end: number; start: number };
   };
   revision: number;
+  theme?: string;
   shell: AgentShellSnapshot;
   sourceHash: string;
   version: YeliDocumentPayload["version"];
@@ -271,6 +274,9 @@ async function documentContext(
       },
     },
     revision: parsed.payload.revision,
+    ...(isThemeId(parsed.payload.settings.theme)
+      ? { theme: parsed.payload.settings.theme }
+      : {}),
     shell: {
       markerCount: parsed.boundary.markerCount,
       prefix: sha256Fallback(parsed.boundary.prefix),
@@ -497,6 +503,20 @@ export async function patchMetadata(
     patched.changedRange,
   );
   return mutationResult(result, "patch-metadata", apiVersion);
+}
+
+export async function setDocumentTheme(
+  artifact: string,
+  theme: string,
+  expectation: MutationExpectation,
+  apiVersion: number = YELI_AGENT_API_VERSION,
+) {
+  assertApiVersion(apiVersion);
+  return mutationResult(
+    await setArtifactTheme(artifact, theme, expectation),
+    "theme",
+    apiVersion,
+  );
 }
 
 export async function refreshDocument(

@@ -65,7 +65,7 @@ Open the web editor from the website and Markdown stays in this browser; files a
 | Export Markdown             | More → Export Markdown                              | Take readable source; embedded images are not automatically bundled. [Export](export.html)                     |
 | Editable Yeli               | More → Export editable .yeli.html in the web editor | The downloaded complete file can be reopened and edited offline. [Export](export.html)                         |
 | Read-only HTML              | More → Export read-only HTML, inspect preview       | Deliver to readers; output excludes editor scripts. [Sharing](export.html)                                     |
-| Print via browser           | More → PDF via browser print…                       | Choose a printer or Save as PDF in the browser dialog; no automatic file is claimed. [Printing](export.html)   |
+| Print via browser           | More → Browser print / Save as PDF…                 | Choose a printer or Save as PDF in the browser dialog; no automatic file is claimed. [Printing](export.html)   |
 
 ## Read, present and continue with tools
 

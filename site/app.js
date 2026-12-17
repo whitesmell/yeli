@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const playback = /* DEMO_DATA */ null;
   const en = {
     onlineEditor: "Edit online",
     onlineEditorGuide:
@@ -12,11 +13,19 @@
     docs: "Docs",
     language: "Language",
     menu: "Open navigation",
-    heroLine1: "A Markdown editor.",
-    heroLine2: "For you. And AI.",
+    heroLine1: "One Markdown file.",
+    heroLine2: "Its own editor.",
+    reportGuide:
+      "Edit the Evening Breeze Library report, save a copy and reopen it offline.",
+    reportAction: "Try the report",
+    trial: "Try editing here",
+    hideTrial: "Hide editor",
+    trialHint:
+      "Temporary edits only. No uploads or local history. Download a copy from More before refreshing.",
+    trialTitle: "Edit the sample report",
     heroSub1: "Read https://yeli.zetury.com/skill.md ",
     heroSub2: "and follow the instructions to create and edit Yeli documents.",
-    promptLabel: "Send this instruction to your Agent",
+    promptLabel: "Continue with an external Agent",
     copyPrompt: "Copy instruction",
     copiedLabel: "Copied",
     copiedPrompt: "Copied. Paste it into your Agent's conversation.",
@@ -47,7 +56,16 @@
     readEditDesc: "Tools when you write. Focus when you read.",
     agentTitle: "Your Agent delivers. You keep writing.",
     agentLead:
-      "Meeting notes, research reports and project plans, delivered with the editor inside.",
+      "See how an external Agent can edit one line. We ran the Node helper on synthetic notes at build time, without a model.",
+    retryTitle: "Still editing revision 2? The helper refuses the write.",
+    retryBody:
+      "Replaying the patch with the old revision left the file hash unchanged. Open revision 3, review line 12, then choose Edit, check off the librarian review and save a copy.",
+    beforeFile: "View revision 2",
+    afterFile: "Continue editing revision 3 ↗",
+    receiptFile: "Download JSON receipt",
+    verifyRun: "Inspect the patch, conflict and shell hashes",
+    verifyHelp:
+      "In a trusted environment, save revision 2 as draft.yeli.html and the added line as line.md. Run the command twice. Compare the file and shell prefix and suffix hashes against the receipt. These hashes verify byte equality only.",
     pipeline: "Pre-read, patch, then validate",
     preRead: "Pre-read",
     executionPlan: "Execution plan",
@@ -55,8 +73,6 @@
     located: "Target section located",
     patch: "Patch",
     line12: "Line 12",
-    diffBefore: "Verify reading and editing.",
-    diffAfter: "Verify page editing and source read/write.",
     updated: "Line 12 updated",
     validate: "Validate",
     validated: "Validation passed",
@@ -131,6 +147,8 @@
   const copyLabel = copyButton.querySelector("[data-i18n]");
   const copyStatus = document.getElementById("agent-copy-status");
   Object.assign(zh, {
+    hideTrial: "收起编辑器",
+    trialTitle: "试改示例报告",
     heroSub1: chinesePrompt,
     heroSub2: "",
     copiedLabel: "已复制",
@@ -148,6 +166,13 @@
     prompt.style.height = `${prompt.scrollHeight + 2}px`;
   }
   prompt.addEventListener("focus", () => prompt.select());
+  // WebKit otherwise collapses the selection after the click handler.
+  prompt.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    prompt.focus();
+    prompt.select();
+  });
   prompt.addEventListener("click", () => prompt.select());
   copyButton.addEventListener("click", async () => {
     const version = ++copyVersion;
@@ -201,14 +226,44 @@
       dialog.querySelector(".close-dialog").focus();
     }
   }
+  const trial = document.getElementById("trial");
+  const launch = document.getElementById("start-trial");
+  function showTrial(open) {
+    const text = locale === "en" ? en : zh;
+    launch.textContent = open ? text.hideTrial : text.trial;
+    launch.setAttribute("aria-expanded", String(open));
+    trial.hidden = !open;
+    document.querySelector(".editor-figure").hidden = open;
+    if (!open) return;
+    // Keep a pending edit alive when the reader switches languages or folds
+    // the example. Never take the frame URL or HTML from user input.
+    for (const item of trial.children) item.hidden = item.lang !== locale;
+    let frame = trial.querySelector(`iframe[lang="${locale}"]`);
+    if (!frame) {
+      frame = document.createElement("iframe");
+      frame.setAttribute("sandbox", "allow-scripts allow-downloads");
+      frame.referrerPolicy = "no-referrer";
+      frame.title = text.trialTitle;
+      frame.lang = locale;
+      frame.src =
+        locale === "en" ? "report.en.yeli.html" : "report.zh-CN.yeli.html";
+      trial.append(frame);
+    }
+  }
+  launch.addEventListener("click", () => showTrial(trial.hidden));
   function setLanguage(value, remember = true) {
     locale = value === "en" ? "en" : "zh-CN";
     const text = locale === "en" ? en : zh;
     copyVersion++;
     copyStatus.textContent = "";
     prompt.value = locale === "en" ? en.heroSub1 + en.heroSub2 : chinesePrompt;
-    fitPrompt();
     document.documentElement.lang = locale;
+    document.querySelectorAll("[data-run]").forEach((el) => {
+      el.textContent = playback[locale][el.dataset.run];
+    });
+    document.querySelectorAll("[data-handoff]").forEach((el) => {
+      el.href = `handoff.${locale}.${el.dataset.handoff}`;
+    });
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       el.textContent = text[el.dataset.i18n] ?? zh[el.dataset.i18n];
     });
@@ -226,6 +281,7 @@
     document.querySelectorAll("[data-demo]").forEach((el) => {
       el.href = `sample.${locale}.yeli.html`;
     });
+    document.querySelector("[data-report]").href = `report.${locale}.yeli.html`;
     document.querySelectorAll("[data-tutorial]").forEach((el) => {
       el.href = `docs/${locale}/${el.dataset.tutorial}`;
     });
@@ -239,12 +295,14 @@
       );
     });
     language.value = locale;
+    showTrial(!trial.hidden);
+    fitPrompt();
     document.title =
       locale === "en"
-        ? "Yeli — A Markdown editor for you and AI"
-        : "Yeli 页里 — 人和 AI 都好用的 Markdown 编辑器";
+        ? "Yeli — One Markdown file. Its own editor."
+        : "Yeli 页里 — 一份 Markdown，自带编辑器。";
     document.querySelector('meta[name="description"]').content =
-      `${text.heroLine1} ${text.heroLine2} ${text.heroSub1} ${text.heroSub2}`;
+      `${text.heroLine1} ${text.heroLine2} ${text.reportGuide} ${text.promptLabel}`;
     if (dialog.open && currentDoc) renderDoc(currentDoc);
     try {
       const url = new URL(location.href);

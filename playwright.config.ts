@@ -34,7 +34,16 @@ export default defineConfig({
     },
     {
       name: "firefox-desktop",
-      use: { ...devices["Desktop Firefox"] },
+      use: {
+        ...devices["Desktop Firefox"],
+        ...(process.env.YELI_FIREFOX_EXECUTABLE
+          ? {
+              launchOptions: {
+                executablePath: process.env.YELI_FIREFOX_EXECUTABLE,
+              },
+            }
+          : {}),
+      },
     },
     {
       name: "chromium-mobile",

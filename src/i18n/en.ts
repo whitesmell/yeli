@@ -1,4 +1,63 @@
 export const en = {
+  documentTheme: "Document theme",
+  themeYeli: "Yeli · Default",
+  themeReport: "Report · Professional",
+  themeManuscript: "Manuscript · Long reads",
+  themeFallback: "Showing Yeli. Saved theme “{id}” is preserved.",
+  themeHint: "Saved in .yeli.html. Width and zoom stay personal.",
+  printCover: "Cover",
+  printContents: "Table of contents",
+  emptyContents:
+    "No section headings found. The table of contents was omitted.",
+  printHeader: "Header · title",
+  printFooter: "Footer · authors or summary",
+  printNumbers: "Page numbers",
+  printFont: "Body text",
+  printExtras: "Publication options",
+  estimate: "Estimate pages",
+  estimateHint:
+    "Estimates assume A4 and 15 mm for unset values. Repeated table headers, fonts and system settings can shift breaks.",
+  printUnsupported:
+    "This browser may omit headers, footers and page numbers. Check system preview or try Chromium.",
+  printSupported:
+    "Check system preview and turn off browser headers and footers. Unset margins use 15 mm.",
+  newTemplate: "New from template",
+  templateExplain:
+    "Download a separate editable file. Your current document and draft stay open.",
+  templateLanguage: "Template language",
+  templateDownload: "Download .yeli.html",
+  compressImage: "Compare compression",
+  compressHint:
+    "Opaque PNG and JPEG up to 12 MP only. JPEG at 80% quality loses detail and metadata. Only this occurrence changes. The original stays embedded until separately removed.",
+  compressApply: "Use compressed image",
+  resourceFailed:
+    "No changes. Unsupported, stale, over budget or no smaller result.",
+  removeImage: "Review unused image",
+  removeApply: "Remove this unused image",
+  removeHint:
+    "Only images with no detected use are offered. Uncertain references and other files are kept. You can undo this change.",
+  resourceWorking: "Checking local copy…",
+  resourceKept: "Retained for safety",
+  paperSize: "Paper size",
+  pageMargin: "Margins",
+  printDefault: "Browser default",
+  pageHint:
+    "Check pagination in system print preview. Printer settings may override paper and margins.",
+  embedLocal: "Choose local copy",
+  embedConfirm: "Embed this file",
+  embedHelp:
+    "No downloads. Choose and confirm a local copy for each image. Shared definitions stay unchanged.",
+  embedManual: "Use inline Markdown for this complex reference.",
+  fileComposition: "After saving · exact bytes",
+  fileShell: "Editor and preview",
+  fileJSON: "Document data excluding Base64",
+  assetRaw: "Original",
+  assetEncoded: "Base64",
+  assetReferences: "References",
+  assetNoSize: "External size unknown",
+  imageStale: "The document changed. Choose the file again.",
+  embedFailed:
+    "Nothing changed. Check the file format, size limits and current reference.",
   aboutYeli: "About Yeli",
   aboutArtifactIncludes: "Includes the document, editor, and embedded assets.",
   aboutDescription:
@@ -67,7 +126,27 @@ export const en = {
     "Editable Yeli export is unavailable because its template is not empty. Reload the official editor; Markdown, read-only HTML and browser printing remain available.",
   webTemplateShell:
     "Editable Yeli export is unavailable because its editor shell failed validation. Reload the official editor; Markdown, read-only HTML and browser printing remain available.",
-  webPrintDocument: "PDF via browser print…",
+  resourceCheck: "Check images before sharing",
+  imagesEmbedded: "Embedded",
+  imagesRemote: "Remote",
+  imagesRelative: "Relative path",
+  imagesInvalid: "Missing or invalid",
+  imageLocations: "Image references",
+  imageLine: "Line {line}",
+  checkScope:
+    "Counts image references in the current Markdown. This offline check leaves the source untouched, reads no external files and cannot establish trust.",
+  assetsBlocked:
+    "Asset validation failed. Static output omits all embedded images. Editable files may fail to open. Check the source and reinsert the images.",
+  checkEditable:
+    "Includes the editor and embedded assets. Open only from trusted sources. Choose a local copy for each external image you want to include.",
+  checkStatic:
+    "Read-only HTML and printing show only validated embedded images. Other images appear as placeholders or text. Choose whether to save a PDF in the browser print dialog.",
+  checkSource:
+    "Markdown source only. Embedded image data is omitted. Check remote addresses and relative paths at the destination.",
+  deliveryHint:
+    "Save a .yeli.html copy to keep editing. Open editable files only from trusted sources.",
+  webDeliveryHint: "Editable files run code. Open only from trusted sources.",
+  sourceHint: ".md keeps the source and references without image data.",
   printFailed:
     "Print preview could not be opened. Try again, or export read-only HTML and print that file.",
   imageNotLoaded: "Image not loaded",
@@ -200,7 +279,7 @@ export const en = {
   efficiencyGuideDescription: "Find keyboard shortcuts and Markdown examples.",
   embeddedImage: "Embedded image",
   exportFindings: "Before you export",
-  exportActions: "Export",
+  exportActions: "Share and export",
   exportMarkdown: "Export Markdown",
   exportPreview: "Export Preview",
   exportPreviewFrame: "Read-only HTML preview",
@@ -286,7 +365,7 @@ export const en = {
   imageDetails: "Image description",
   imageEmbedded: "Image embedded in this Yeli file",
   imageEmbeddingUnavailableMarkdown:
-    "Image selection needs the editable Yeli template. Reload the official editor and try again. Existing image links are kept.",
+    "Embedding image files is unavailable in Markdown mode because .md files cannot include their bytes. Existing image links can still be kept.",
   imageSource: "Image address",
   imageTitle: "Image title",
   imageTooLarge:
@@ -361,7 +440,7 @@ export const en = {
   pageWidthFull: "Full",
   pageWidthWide: "Wide",
   projectionPending: "Updating document view…",
-  printDocument: "Print / Save PDF",
+  printDocument: "Browser print / Save as PDF…",
   present: "Present",
   presentationClose: "Close presentation",
   presentationEnterFullscreen: "Enter fullscreen",
@@ -372,7 +451,7 @@ export const en = {
   previousPage: "Previous page",
   read: "Read",
   readOnlyExportNotice:
-    "Share this file for reading. Keep the original .yeli.html file to continue editing.",
+    "Static HTML omits the editor and shows only validated embedded images. Keep the original file to continue editing.",
   readEditSelectionFallback:
     "The passage containing your selection is open. Select the text you want to edit again.",
   readEditStaleFallback:
@@ -413,7 +492,7 @@ export const en = {
   saveDownloadedFallback:
     "The original file could not be changed. A Markdown download is ready; check that it finishes. Your changes remain unsaved on this page.",
   saveMarkdownAssetsUnsupported:
-    "Markdown cannot package these embedded images. Download an editable Yeli file to keep the images, or remove them before saving Markdown. Your changes remain on this page.",
+    "This document contains embedded files that .md cannot preserve. Saving is blocked; your changes and embedded files remain on this page. Remove the embedded files before saving as Markdown.",
   saveFile: "Save",
   saveStateClean: "Saved",
   saveStateFailed: "Save failed",
@@ -491,9 +570,6 @@ export const en = {
   webLocalDocuments: "Local documents",
   webNewDocument: "New Markdown",
   webDownloadMarkdown: "Download Markdown",
-  webDownloadYeli: "Download Yeli with images",
-  webImageSaveHint:
-    "Images stay on this device. Save downloads an editable .yeli.html file containing your text and images. Your original Markdown file is kept.",
   webSaveOriginal: "Save to original Markdown",
   webIntro: "Markdown stays on this device. Nothing is uploaded.",
   webGuidance: "Local editing guidance",
@@ -501,7 +577,7 @@ export const en = {
   webPersistence:
     "Drafts and history are stored in this browser. Keep a file backup; clearing browser data removes them.",
   webSaveIntro:
-    "Text-only documents save to the connected Markdown file after permission, or download Markdown. Documents with embedded images download as .yeli.html. The open tab works offline; reopening needs the website assets.",
+    "A connected file saves to the original after permission; otherwise save downloads Markdown. The open tab works offline; reopening needs the website assets.",
   webEmptyDocuments: "No local documents yet. Create one or open Markdown.",
   webHasDraft: "Local draft available",
   webBaselineOnly: "Saved baseline",

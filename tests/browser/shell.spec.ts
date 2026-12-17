@@ -377,6 +377,15 @@ test("presents slides in and out of native fullscreen", async ({
 
   const presentation = page.getByRole("dialog", { name: "演示文稿" });
   await expect(presentation).toBeVisible();
+  if (!(await page.evaluate(() => document.fullscreenEnabled))) {
+    await expect(
+      presentation.getByRole("button", { name: "进入全屏" }),
+    ).toHaveCount(0);
+    await expect(presentation.locator(".presentation-page")).toBeVisible();
+    await presentation.getByRole("button", { name: "关闭演示" }).click();
+    await expect(presentation).toHaveCount(0);
+    return;
+  }
   await presentation.getByRole("button", { name: "进入全屏" }).click();
   await expect
     .poll(() => page.evaluate(() => document.fullscreenElement !== null))
@@ -455,14 +464,14 @@ test("keeps history in Edit and flattens file actions into a prioritized More me
     await expect(
       page.getByRole("menuitem", { name: /插入会议记录/u }),
     ).toBeVisible();
-    await expect(
-      page.locator('.insert-popover [data-command-id="insert.image"]'),
-    ).toBeVisible();
     const insertIcons = await page
       .locator('.insert-popover [data-command-id^="insert."] svg')
       .evaluateAll((icons) => icons.map((icon) => icon.innerHTML));
+    await expect(
+      page.locator('.insert-popover [data-command-id="insert.paragraph"]'),
+    ).toBeVisible();
     expect(insertIcons).toHaveLength(10);
-    expect(new Set(insertIcons).size).toBeGreaterThanOrEqual(9);
+    expect(new Set(insertIcons).size).toBeGreaterThanOrEqual(8);
     await page.keyboard.press("Escape");
   } else {
     await expect(page.locator(".topbar-tools")).toBeHidden();
@@ -489,7 +498,7 @@ test("keeps history in Edit and flattens file actions into a prioritized More me
     page.getByRole("menuitem", { name: "导出只读 HTML" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("menuitem", { name: "打印 / 存为 PDF" }),
+    page.getByRole("menuitem", { name: "浏览器打印 / 另存 PDF…" }),
   ).toBeVisible();
 
   const menuActions = await page
@@ -502,6 +511,7 @@ test("keeps history in Edit and flattens file actions into a prioritized More me
     "save",
     "save-copy",
     "history",
+    "check-images",
     "export-markdown",
     "export-html",
     "print",
@@ -515,7 +525,7 @@ test("keeps history in Edit and flattens file actions into a prioritized More me
   ]);
   await expect(page.locator(".more-menu-section-label")).toHaveText([
     "文件",
-    "导出",
+    "分享与导出",
     "视图",
     "设置与帮助",
   ]);
@@ -805,6 +815,10 @@ test("keeps the block submenu compact, hover-stable, and inside the viewport", a
   await page.locator(".document-heading").click();
   await expect(menu).toHaveCount(0);
   await block.hover();
+  await expect(block.locator(".block-gutter")).toHaveAttribute(
+    "aria-hidden",
+    "false",
+  );
   await block.getByRole("button", { name: /区块菜单/u }).click();
   await menu.getByRole("menuitem", { name: "在下方插入", exact: true }).hover();
   await expect(submenu).toBeVisible();

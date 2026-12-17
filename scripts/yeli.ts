@@ -16,6 +16,7 @@ import {
   patchMetadata,
   preReadDocument,
   refreshDocument,
+  setDocumentTheme,
   renderDocument,
   replaceDocument,
   requireAgentApiVersion,
@@ -163,7 +164,7 @@ function output(value: unknown): void {
 function usage(): never {
   throw new YeliOperationError(
     "USAGE",
-    "Usage: yeli <pre-read|inspect|get|extract|import|replace|patch|metadata|refresh|validate|render|export-markdown|export-static|verify-shell|migrate-shell> <input> [arguments]",
+    "Usage: yeli <pre-read|inspect|get|extract|import|replace|patch|metadata|theme|refresh|validate|render|export-markdown|export-static|verify-shell|migrate-shell> <input> [arguments]",
   );
 }
 
@@ -417,6 +418,13 @@ async function main(): Promise<void> {
       expectation(arguments_.options),
       version,
       attribution(arguments_.options),
+    );
+  } else if (arguments_.command === "theme") {
+    result = await setDocumentTheme(
+      artifact,
+      arguments_.options.get("id") ?? "",
+      expectation(arguments_.options),
+      version,
     );
   } else if (arguments_.command === "refresh") {
     result = await refreshDocument(

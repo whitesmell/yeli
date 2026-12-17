@@ -22,3 +22,7 @@ Keep an untouched trusted starter and make a copy for each document. Alternative
 ## Check before sharing
 
 Share a trusted editable copy when the recipient should continue writing. Use a read-only export for reading. Email and chat services may block HTML attachments; check the delivery channel first. Continue with [saving and conflicts](save.html) and [import and export](export.html).
+
+## Try the report on the homepage
+
+In the Editor section, choose **Try editing here** with Enter or Space. Select Edit, change the report title, then choose Menu → Save copy. Open the downloaded file offline and check the title. The embedded editor uses a built-in report and accepts no local documents. No files are uploaded. Folding the editor or switching languages retains each example in this tab. Refreshing or leaving clears the temporary edits. Each language has its own example.

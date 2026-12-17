@@ -45,6 +45,20 @@ starters, run `npm run build:site` and `npm run check:site`.
 The site uses those exact starter bytes for its bilingual examples and handbook
 templates. See [website development](../site/README.md).
 
+Run `npm run benchmark:report` after building both starters. An optional
+`-- <starter-directory>` selects another pair. It measures complete starter
+and synthetic library report bytes, then uses offline Chromium contexts for
+one warm-up and five timed runs per locale. Medians cover navigation through
+the first decoded chart, switching to the block canvas, and mounting the
+export preview frame. The last timing excludes loading the frame contents.
+Compare on the same machine with other tests idle.
+
+`npm run test:print` needs Chromium and Poppler's `pdftotext`, `pdfimages`, `pdfinfo` and `pdftoppm`.
+It intercepts the native print request, compares the frame with downloaded
+HTML and checks actual A4 and Letter PDFs. It exercises browser defaults and CSS paper sizes, measures painted margins at 144 dpi and checks split tables, long code and images. Set `YELI_PDF_EVIDENCE` to an existing local directory to keep the two CSS-sized PDFs. The synthetic file handoff in
+`tests/browser/delivery.spec.ts` uses the Node helper and a real edit in each browser project.
+It provides deterministic interoperability evidence only.
+
 `npm run validate:single` validates the Chinese starter by default.
 `npm run validate:single -- --locale en` validates the English starter.
 `npm run validate:single -- --empty` validates the empty artifact.
@@ -129,6 +143,34 @@ Install browsers before the first browser run:
 ```sh
 npx playwright install chromium firefox webkit
 ```
+
+### Isolated Firefox for macOS
+
+On macOS 27.2.1 arm64 the bundled Firefox 153 timed out before its automation
+pipe was ready, including with a fresh profile. To use Playwright Firefox 162
+(build 1586) with the repository's locked test runner, run the following from
+the repository root after `npm ci` and the browser install above. Only the
+Firefox project and the Firefox site tests read `YELI_FIREFOX_EXECUTABLE`.
+Use an absolute path to a trusted Playwright Firefox executable.
+
+```sh
+export YELI_FF_TOOLS="$PWD/node_modules/.cache/yeli-firefox-1.66.0"
+mkdir -p "$YELI_FF_TOOLS"
+npm install --prefix "$YELI_FF_TOOLS" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.66.0
+PLAYWRIGHT_BROWSERS_PATH="$YELI_FF_TOOLS/browsers" "$YELI_FF_TOOLS/node_modules/.bin/playwright" install firefox
+export YELI_FIREFOX_EXECUTABLE="$(PLAYWRIGHT_BROWSERS_PATH="$YELI_FF_TOOLS/browsers" node -p 'require(process.env.YELI_FF_TOOLS + "/node_modules/playwright").firefox.executablePath()')"
+test -x "$YELI_FIREFOX_EXECUTABLE"
+npm run verify:site
+npm run build:single:advanced
+YELI_TEST_ADVANCED=1 npx playwright test --workers=4 --retries=0
+npm run test:site
+YELI_SITE_SECOND_BROWSER=webkit npm run test:site
+```
+
+The installer and browser stay under the ignored project cache. Repeat
+the setup after `npm ci` removes it. In a new shell, repeat the two export
+lines to reuse the cache. Run `unset YELI_FIREFOX_EXECUTABLE YELI_FF_TOOLS`
+to return to the bundled browser. Neither path modifies a personal profile.
 
 See [browser support](browser-support.md) and the [release runbook](releasing.md)
 for platform-specific constraints and dated WebKit evidence. Emulation does not

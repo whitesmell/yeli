@@ -187,7 +187,16 @@ export const YELI_DOCUMENT_SCHEMA = {
         content: { type: "string" },
       },
     },
-    settings: { type: "object", additionalProperties: true },
+    settings: {
+      type: "object",
+      properties: {
+        theme: {
+          description:
+            "Portable theme ID. Unrecognized v1 JSON is preserved as inert data.",
+        },
+      },
+      additionalProperties: true,
+    },
     assets: {
       type: "array",
       items: {

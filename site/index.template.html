@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#06152f" />
     <meta
       name="description"
-      content="Yeli 页里：人和 AI 都好用的 Markdown 编辑器。一份 .yeli.html，自带编辑器与原文，离线可读可改。"
+      content="一份 Markdown，自带编辑器。试改夜读报告，下载后离线打开，或交给外部 Agent 接着写。"
     />
-    <title>Yeli 页里 — 人和 AI 都好用的 Markdown 编辑器</title>
+    <title>Yeli 页里 — 一份 Markdown，自带编辑器。</title>
     <link rel="icon" href="@@FAVICON@@" />
     <style>
       @@CSS@@;
@@ -67,12 +67,42 @@
     <section class="hero" id="top">
       <div class="hero-copy wrap">
         <h1>
-          <span data-i18n="heroLine1">人和 AI，都好用的</span
-          ><span data-i18n="heroLine2">Markdown 编辑器。</span>
+          <span data-i18n="heroLine1">一份 Markdown，</span
+          ><span data-i18n="heroLine2">自带编辑器。</span>
         </h1>
+        <p class="report-guide" id="report-guide" data-i18n="reportGuide">
+          试改《晚风图书馆》夜读报告，保存副本，断网后再打开。
+        </p>
+        <div class="actions hero-actions">
+          <a
+            class="button primary"
+            data-report
+            href="report.zh-CN.yeli.html"
+            target="_blank"
+            rel="noopener"
+            aria-describedby="report-guide"
+          >
+            <span data-i18n="reportAction">打开报告试改</span>
+            @@ICON:ArrowUpRight@@
+          </a>
+          <a
+            class="button secondary"
+            href="editor/"
+            aria-describedby="online-editor-guide"
+          >
+            <span data-i18n="onlineEditor">在线编辑</span> @@ICON:ArrowRight@@
+          </a>
+        </div>
+        <p
+          class="hero-start-note"
+          id="online-editor-guide"
+          data-i18n="onlineEditorGuide"
+        >
+          新建或打开本地 Markdown，内容不上传。
+        </p>
         <div class="hero-subtitle agent-invitation">
-          <label class="sr-only" for="agent-prompt" data-i18n="promptLabel"
-            >把这句指令发给你的 Agent</label
+          <label for="agent-prompt" data-i18n="promptLabel"
+            >交给外部 Agent 接着写</label
           >
           <textarea
             id="agent-prompt"
@@ -82,6 +112,9 @@
             aria-describedby="agent-copy-status"
           >
 阅读 https://yeli.zetury.com/skill.md，按指引开始创建和编辑 Yeli 文档。</textarea>
+          <button id="copy-agent-prompt" class="button secondary" disabled>
+            <span data-i18n="copyPrompt">复制指令</span> @@ICON:Clipboard@@
+          </button>
         </div>
         <p
           id="agent-copy-status"
@@ -89,30 +122,6 @@
           role="status"
           aria-live="polite"
         ></p>
-        <div class="actions hero-actions">
-          <a
-            class="button primary"
-            href="editor/"
-            aria-describedby="online-editor-guide"
-            ><span data-i18n="onlineEditor">在线编辑</span>
-            @@ICON:ArrowRight@@</a
-          >
-          <button id="copy-agent-prompt" class="button secondary" disabled>
-            <span data-i18n="copyPrompt">复制指令</span> @@ICON:Clipboard@@
-          </button>
-        </div>
-        <p class="hero-start-note">
-          <span id="online-editor-guide" data-i18n="onlineEditorGuide"
-            >新建或打开本地 Markdown，内容不上传。</span
-          >
-          <a
-            data-demo
-            href="sample.zh-CN.yeli.html"
-            target="_blank"
-            rel="noopener"
-            ><span data-i18n="demo">打开示例</span> @@ICON:ArrowUpRight@@</a
-          >
-        </p>
       </div>
       <figure class="hero-art">
         <div class="hero-scene">
@@ -147,6 +156,21 @@
             专注内容表达，省去源码与预览之间的反复切换。
           </p>
         </div>
+        <div class="trial-controls">
+          <button
+            type="button"
+            id="start-trial"
+            aria-expanded="false"
+            aria-controls="trial"
+            data-i18n="trial"
+          >
+            在本页试改报告
+          </button>
+          <p data-i18n="trialHint">
+            仅在本页临时编辑，不上传、不保存本地记录。请在刷新前从更多菜单下载副本。
+          </p>
+        </div>
+        <div id="trial" hidden></div>
         <figure class="editor-figure">
           <a
             data-demo
@@ -205,7 +229,8 @@
             Agent 交付，你接着写。
           </h2>
           <p class="lead" data-i18n="agentLead">
-            从会议记录、调研报告到项目方案，让 Agent 交付自带编辑器的文档。
+            这份合成交接记录演示外部 Agent 如何改一行。构建时实际运行 Node
+            工具，未调用模型。
           </p>
         </div>
         <div
@@ -223,9 +248,7 @@
               @@ICON:ArrowRight@@
             </header>
             <div class="step-content">
-              <pre>
-revision: 2
-sourceHash: 85e44270…</pre>
+              <pre data-run="pre"></pre>
               <div class="target-lines">
                 <strong data-i18n="executionPlan">执行计划</strong>
                 <p class="mono" data-i18n="lineRange">第 10–14 行</p>
@@ -245,11 +268,10 @@ sourceHash: 85e44270…</pre>
               <p class="line-number" data-i18n="line12">第 12 行</p>
               <div class="diff removed">
                 <span aria-hidden="true">−</span
-                ><span data-i18n="diffBefore">验证可读与可改。</span>
+                ><span data-run="original"></span>
               </div>
               <div class="diff added">
-                <span aria-hidden="true">+</span
-                ><span data-i18n="diffAfter">验证页面编辑与原文读写。</span>
+                <span aria-hidden="true">+</span><span data-run="insert"></span>
               </div>
               <p class="step-result" data-i18n="updated">第 12 行已更新</p>
             </div>
@@ -265,13 +287,50 @@ sourceHash: 85e44270…</pre>
               <p class="valid-status">
                 @@ICON:CheckCircle@@<span data-i18n="validated">校验通过</span>
               </p>
-              <pre>
-revision: 2 → 3
-shell.stable: true
-ok: true</pre>
+              <pre data-run="validated"></pre>
               <p class="step-result" data-i18n="shellStable">运行壳保持不变</p>
             </div>
           </article>
+        </div>
+        <div class="handoff">
+          <h3 data-i18n="retryTitle">仍按第 2 版修改？工具拒绝写入。</h3>
+          <p data-i18n="retryBody">
+            用旧修订号重放同一补丁，文件哈希保持不变。打开第 3 版，核对第 12
+            行，再切到编辑，勾选馆员核对任务并保存副本。
+          </p>
+          <div class="handoff-files">
+            <a
+              data-handoff="before.yeli.html"
+              data-i18n="beforeFile"
+              target="_blank"
+              rel="noopener"
+              href="handoff.zh-CN.before.yeli.html"
+              >查看第 2 版</a
+            >
+            <a
+              data-handoff="after.yeli.html"
+              data-i18n="afterFile"
+              target="_blank"
+              rel="noopener"
+              href="handoff.zh-CN.after.yeli.html"
+              >接着编辑第 3 版 ↗</a
+            >
+            <a
+              data-handoff="json"
+              data-i18n="receiptFile"
+              href="handoff.zh-CN.json"
+              download
+              >下载回执 JSON</a
+            >
+          </div>
+          <details>
+            <summary data-i18n="verifyRun">核验补丁、冲突与运行壳哈希</summary>
+            <p data-i18n="verifyHelp">
+              在可信环境将第 2 版另存为 draft.yeli.html，将新增行写入
+              line.md。运行下方命令两次，对照回执里的文件哈希与运行壳前后缀。哈希仅用于核对字节。
+            </p>
+            <pre data-run="proof"></pre>
+          </details>
         </div>
         <div class="feature-grid agent-features">
           <article>

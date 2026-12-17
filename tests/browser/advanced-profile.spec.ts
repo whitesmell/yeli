@@ -47,6 +47,7 @@ test("official enhanced profile waits for IME composition before committing", as
   await page.keyboard.press("Meta+End");
   await source.dispatchEvent("compositionstart", { data: "" });
   await page.keyboard.insertText("\n\n组合输入验证");
+  await expect(source).toContainText("组合输入验证");
   await page.waitForTimeout(250);
   await expect(preview).not.toContainText("组合输入验证");
 

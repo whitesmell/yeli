@@ -1,3 +1,4 @@
+import { isThemeId, type StoredTheme } from "./theme.ts";
 import { assetReferencesFromMarkdown } from "./manifest.ts";
 import type { YeliAsset, ValidationFinding } from "./model.ts";
 import {
@@ -8,11 +9,13 @@ import {
 import { validateAssetReferences, validateAssetSet } from "../format/assets.ts";
 
 export interface AssetDelta {
+  restoreOrder?: readonly string[];
   remove?: readonly string[];
   upsert?: readonly YeliAsset[];
 }
 
 export interface DocumentTransaction {
+  theme?: StoredTheme;
   assetDelta?: AssetDelta;
   expectedRevision: number;
   expectedSourceHash: string;
@@ -21,6 +24,7 @@ export interface DocumentTransaction {
 }
 
 export interface DocumentTransactionState {
+  theme?: StoredTheme;
   assets: readonly YeliAsset[];
   revision: number;
   source: string;
@@ -28,6 +32,7 @@ export interface DocumentTransactionState {
 }
 
 export type DocumentTransactionFailureCode =
+  | "THEME_INVALID"
   | "ASSET_DELTA_INVALID"
   | "ASSET_SET_INVALID"
   | "EXPECTED_TEXT_MISMATCH"
@@ -45,6 +50,7 @@ export type DocumentTransactionResult =
       source: string;
     }
   | {
+      theme: StoredTheme;
       assetChanges: {
         added: string[];
         removed: string[];
@@ -122,6 +128,12 @@ function applyAssetDelta(
     upserts.delete(asset.id);
   }
   next.push(...upserts.values());
+  if (delta.restoreOrder) {
+    const order = new Map(delta.restoreOrder.map((id, i) => [id, i]));
+    next.sort(
+      (a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity),
+    );
+  }
   return next;
 }
 
@@ -138,8 +150,16 @@ export function createAssetDelta(
     const existing = currentById.get(asset.id);
     return !existing || !sameAsset(existing, asset);
   });
-  return remove.length > 0 || upsert.length > 0
-    ? { remove, upsert }
+  const resultOrder = current
+    .filter((a) => targetById.has(a.id))
+    .concat(upsert.filter((a) => !currentById.has(a.id)));
+  const reordered = target.some((a, i) => a.id !== resultOrder[i]?.id);
+  return remove.length > 0 || upsert.length > 0 || reordered
+    ? {
+        remove,
+        upsert,
+        ...(reordered ? { restoreOrder: target.map((a) => a.id) } : {}),
+      }
     : undefined;
 }
 
@@ -211,6 +231,10 @@ export function applyDocumentTransaction(
   ) {
     return failure(state, "STALE_SOURCE_HASH");
   }
+  const theme =
+    transaction.theme === undefined ? (state.theme ?? null) : transaction.theme;
+  if (typeof theme === "string" && !isThemeId(theme))
+    return failure(state, "THEME_INVALID");
   const assetDeltaFailure = validateAssetDelta(state, transaction.assetDelta);
   if (assetDeltaFailure) return failure(state, assetDeltaFailure);
 
@@ -308,15 +332,19 @@ export function applyDocumentTransaction(
     .map((asset) => asset.id);
 
   return {
+    theme,
     assetChanges: { added, removed, replaced },
     assets: nextAssets,
     changedRanges,
-    inverse: createDocumentReplacement(
-      nextState,
-      state.source,
-      state.assets,
-      `undo:${transaction.operation}`,
-    ),
+    inverse: {
+      theme: state.theme ?? null,
+      ...createDocumentReplacement(
+        nextState,
+        state.source,
+        state.assets,
+        `undo:${transaction.operation}`,
+      ),
+    },
     ok: true,
     operation: transaction.operation,
     revision: nextRevision,

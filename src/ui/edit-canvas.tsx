@@ -538,6 +538,7 @@ function EditableInlineBlock({
   const slashMenuRef = useRef<HTMLDivElement>(null);
   const slashMenuId = `slash-commands-${useId()}`;
   const [active, setActive] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [selectionPosition, setSelectionPosition] = useState<{
     left: number;
     top: number;
@@ -1059,6 +1060,8 @@ function EditableInlineBlock({
   return (
     <div
       className={`editable-block block-${block.kind}${isEmptyDocumentBlank ? " is-empty-document" : ""}${isCallout ? " is-callout" : ""}${active ? " is-active" : ""}${selectionPosition ? " has-selection" : ""}${blockMenuOpen ? " has-block-menu" : ""}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       data-block-from={block.range.from}
       data-block-kind={block.kind}
       data-source-block-id={block.id}
@@ -1066,7 +1069,7 @@ function EditableInlineBlock({
       data-source-to={block.range.to}
     >
       <BlockControls
-        active={active}
+        active={active || hovered}
         block={block}
         labels={labels}
         locale={locale}
@@ -1490,15 +1493,31 @@ function BlockControls({
     const gap = 8;
     const rightSide = triggerBox.right + gap;
     const leftSide = triggerBox.left - menuBox.width - gap;
-    const left =
-      rightSide + menuBox.width <= window.innerWidth - edge
-        ? rightSide
-        : leftSide >= edge
-          ? leftSide
-          : Math.min(
-              Math.max(edge, triggerBox.left),
-              window.innerWidth - menuBox.width - edge,
-            );
+    const fitsRight = rightSide + menuBox.width <= window.innerWidth - edge;
+    const fitsLeft = leftSide >= edge;
+    const left = fitsRight
+      ? rightSide
+      : fitsLeft
+        ? leftSide
+        : Math.min(
+            Math.max(edge, triggerBox.left),
+            window.innerWidth - menuBox.width - edge,
+          );
+    if (!fitsRight && !fitsLeft) {
+      // Hover opens the menu before a click; keep its trigger unobstructed.
+      const viewportBottom = window.innerHeight - edge;
+      const belowTop = Math.max(topEdge, triggerBox.bottom + gap);
+      const aboveBottom = Math.min(viewportBottom, triggerBox.top - gap);
+      const belowSpace = Math.max(0, viewportBottom - belowTop);
+      const aboveSpace = Math.max(0, aboveBottom - topEdge);
+      const below = menuBox.height <= belowSpace || belowSpace >= aboveSpace;
+      const maxHeight = below ? belowSpace : aboveSpace;
+      const top = below
+        ? belowTop
+        : aboveBottom - Math.min(menuBox.height, maxHeight);
+      setMenuPosition({ left, top, maxHeight });
+      return;
+    }
     const bottomEdge = Math.max(
       topEdge,
       window.innerHeight - menuBox.height - edge,
@@ -1543,6 +1562,15 @@ function BlockControls({
   useEffect(() => {
     if (!open) return;
     const closeMenu = () => setOpen(false);
+    const closeOnOutsideScroll = (event: Event) => {
+      if (
+        event.target instanceof Node &&
+        gutterRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+      closeMenu();
+    };
     const closeOutside = (event: PointerEvent) => {
       if (
         event.target instanceof Node &&
@@ -1554,11 +1582,11 @@ function BlockControls({
     };
     document.addEventListener("pointerdown", closeOutside);
     window.addEventListener("resize", closeMenu);
-    window.addEventListener("scroll", closeMenu, true);
+    window.addEventListener("scroll", closeOnOutsideScroll, true);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
       window.removeEventListener("resize", closeMenu);
-      window.removeEventListener("scroll", closeMenu, true);
+      window.removeEventListener("scroll", closeOnOutsideScroll, true);
     };
   }, [open, setOpen]);
 
@@ -2065,11 +2093,18 @@ function TableBlock({
       window.requestAnimationFrame(() => {
         const scope = footnoteEditor?.scope ?? ".block-canvas";
         const selector = `[data-table-row="${row}"][data-table-column="${column}"]`;
-        document
-          .querySelector<HTMLTextAreaElement>(
-            `${scope} > [data-block-kind="table"][data-source-from="${block.range.from}"] ${selector}`,
-          )
-          ?.focus();
+        const target = document.querySelector<HTMLTextAreaElement>(
+          `${scope} > [data-block-kind="table"][data-source-from="${block.range.from}"] ${selector}`,
+        );
+        // A user can move to another block during the two layout frames.
+        if (
+          document.activeElement === document.body ||
+          target
+            ?.closest('[data-block-kind="table"]')
+            ?.contains(document.activeElement)
+        ) {
+          target?.focus();
+        }
       });
     });
   };
@@ -2638,6 +2673,23 @@ export function EditCanvas({
             resolvedEnd.node,
             resolvedEnd.offset,
           );
+          // WebKit clamps the focus to the first editing host. Preserve
+          // the full logical range for structural commands in either direction.
+          if (
+            selection.focusNode !== resolvedEnd.node ||
+            selection.focusOffset !== resolvedEnd.offset
+          ) {
+            const range = document.createRange();
+            const [first, last] =
+              resolvedStart.node.compareDocumentPosition(resolvedEnd.node) &
+              Node.DOCUMENT_POSITION_PRECEDING
+                ? [resolvedEnd, resolvedStart]
+                : [resolvedStart, resolvedEnd];
+            range.setStart(first.node, first.offset);
+            range.setEnd(last.node, last.offset);
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
           document.dispatchEvent(new Event("selectionchange"));
         } catch {
           selection.removeAllRanges();
@@ -2658,7 +2710,10 @@ export function EditCanvas({
   }, []);
 
   useEffect(() => {
+    const highlightName = "yeli-block-selection";
+    const highlights = typeof CSS !== "undefined" ? CSS.highlights : undefined;
     const updateMultiBlockSelection = () => {
+      highlights?.delete(highlightName);
       const selection = window.getSelection();
       if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
         setMultiBlockSelection(null);
@@ -2692,6 +2747,16 @@ export function EditCanvas({
         setMultiBlockSelection(null);
         return;
       }
+      // A clamped native selection paints only the first editing host.
+      const endpoints = [selection.anchorNode, selection.focusNode];
+      if (
+        highlights &&
+        typeof Highlight !== "undefined" &&
+        (!endpoints.includes(range.startContainer) ||
+          !endpoints.includes(range.endContainer))
+      ) {
+        highlights.set(highlightName, new Highlight(range));
+      }
       setMultiBlockSelection({
         blocks,
         left: Math.max(
@@ -2704,6 +2769,7 @@ export function EditCanvas({
     document.addEventListener("selectionchange", updateMultiBlockSelection);
     window.addEventListener("resize", updateMultiBlockSelection);
     return () => {
+      highlights?.delete(highlightName);
       document.removeEventListener(
         "selectionchange",
         updateMultiBlockSelection,

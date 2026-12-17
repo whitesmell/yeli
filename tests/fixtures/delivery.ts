@@ -1,0 +1,70 @@
+export const abnormal = [
+  "![remote](https://example.invalid/image.jpg)",
+  "![local](../images/photo.png)",
+  "![missing](yeli-asset:sha256:" + "0".repeat(64) + ")",
+  "![broken](yeli-asset:broken)",
+  "![empty]()",
+  "![reference][map]",
+  "",
+  "[map]: ./map.png",
+  "",
+  "`![literal](./ignore.png)`",
+  "",
+  "```md",
+  "![code](ignore.png)",
+  "```",
+].join("\n");
+
+export function printStress(id: string) {
+  const columns = [
+    "RowID",
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+    "Sun",
+    "Region",
+    "Route",
+    "Notes",
+    "EndCol",
+  ];
+  return [
+    "## Weekly totals",
+    columns.join(" | "),
+    columns.map(() => "---").join(" | "),
+    ...Array.from({ length: 95 }, (_, i) =>
+      [
+        `R${100 + i}`,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        "South",
+        "D",
+        i === 25 ? "x".repeat(90) : "OK",
+        `E${100 + i}`,
+      ].join(" | "),
+    ),
+    "",
+    "## Raw records",
+    "",
+    "```text",
+    ...Array.from(
+      { length: 110 },
+      (_, i) =>
+        `Line${100 + i} ${"z".repeat(i === 25 ? 275 : 40)} Tail${100 + i}`,
+    ),
+    "```",
+    "",
+    "## Field chart",
+    "",
+    `![Tall chart](yeli-asset:${id})`,
+    "",
+    "EndOfReport",
+  ].join("\n");
+}

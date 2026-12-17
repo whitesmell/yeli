@@ -1,6 +1,59 @@
 import type { Labels } from "./en.ts";
 
 export const zhCN = {
+  documentTheme: "文档主题",
+  themeYeli: "Yeli · 默认",
+  themeReport: "Report · 专业报告",
+  themeManuscript: "Manuscript · 长文",
+  themeFallback: "当前按默认样式显示，保留原主题 {id}。",
+  themeHint: "主题随 .yeli.html 保存。阅读宽度和字号仅影响个人视图。",
+  printCover: "封面",
+  printContents: "目录",
+  emptyContents: "正文没有章节标题，已省略目录。",
+  printHeader: "页眉 · 标题",
+  printFooter: "页脚 · 作者或摘要",
+  printNumbers: "页码",
+  printFont: "正文字号",
+  printExtras: "出版选项",
+  estimate: "估算分页",
+  estimateHint:
+    "未指定时按 A4、15 mm 估算。重复表头、字体和系统设置可能改变分页。",
+  printUnsupported:
+    "当前浏览器可能忽略页眉、页脚和页码，请核对系统预览或使用 Chromium。",
+  printSupported:
+    "请核对系统预览并关闭浏览器自带的页眉页脚。未指定边距时使用 15 mm。",
+  newTemplate: "从模板新建",
+  templateExplain: "下载独立的可编辑文件，当前文档和草稿保持不变。",
+  templateLanguage: "模板语言",
+  templateDownload: "下载 .yeli.html",
+  compressImage: "比较压缩效果",
+  compressHint:
+    "仅限 1200 万像素以内的不透明 PNG 和 JPEG。转为质量 80% 的 JPEG 会损失细节和元数据。仅替换此处，原图保留到单独清理。",
+  compressApply: "使用压缩图",
+  resourceFailed: "未更改。图片不支持、版本已变化、超出预算或压缩后没有变小。",
+  removeImage: "检查未引用图片",
+  removeApply: "确认移除此未引用图片",
+  removeHint:
+    "仅列出可确认无引用的图片。可疑引用与其他类型文件会保留。可撤销本次更改。",
+  resourceWorking: "正在检查本地副本…",
+  resourceKept: "为安全起见，保留此资源",
+  paperSize: "纸张",
+  pageMargin: "页边距",
+  printDefault: "浏览器默认",
+  pageHint: "请在系统打印预览核对分页。系统设置可能覆盖纸张和页边距。",
+  embedLocal: "选择本地副本",
+  embedConfirm: "确认嵌入此文件",
+  embedHelp: "不会联网下载。逐张选择并确认本地副本，共用引用定义保留原样。",
+  embedManual: "此引用结构复杂，请先改为行内图片语法。",
+  fileComposition: "保存后 · 精确字节数",
+  fileShell: "编辑器与预览",
+  fileJSON: "文档数据（不含 Base64）",
+  assetRaw: "原始",
+  assetEncoded: "Base64 编码",
+  assetReferences: "引用次数",
+  assetNoSize: "外部文件大小未知",
+  imageStale: "文档已改变，请重新选择文件。",
+  embedFailed: "未修改文档。请核对图片格式、大小限制及当前引用。",
   aboutYeli: "关于 页里",
   aboutArtifactIncludes: "大小包含文档、编辑器及内嵌资源。",
   aboutDescription:
@@ -59,7 +112,26 @@ export const zhCN = {
     "导出模板含有非空内容，暂无法导出可编辑页里文件。请重新加载官方编辑器；Markdown、只读 HTML 和浏览器打印仍可使用。",
   webTemplateShell:
     "导出模板的编辑器外壳未通过校验，暂无法导出可编辑页里文件。请重新加载官方编辑器；Markdown、只读 HTML 和浏览器打印仍可使用。",
-  webPrintDocument: "通过浏览器打印导出 PDF…",
+  resourceCheck: "分享前检查图片",
+  imagesEmbedded: "已内嵌",
+  imagesRemote: "远程",
+  imagesRelative: "相对路径",
+  imagesInvalid: "缺失或无效",
+  imageLocations: "图片引用位置",
+  imageLine: "第 {line} 行",
+  checkScope:
+    "按原文中的图片引用次数统计。检查不联网、不读取外部文件、不修改原文，也无法验证来源可信度。",
+  assetsBlocked:
+    "资源校验未通过。静态输出会省略全部内嵌图片，可编辑文件可能无法打开。请核对原文并重新插入图片。",
+  checkEditable:
+    "携带编辑器和内嵌资源。仅打开可信来源的文件。为需要携带的远程或相对路径图片逐张选择本地副本。",
+  checkStatic:
+    "只读 HTML 和打印仅显示通过校验的内嵌图片。其他图片显示占位或原文。请在浏览器打印窗口选择是否另存 PDF。",
+  checkSource:
+    "仅含 Markdown 原文。内嵌图片数据不会导出，远程地址和相对路径需在目标环境另行检查。",
+  deliveryHint: "继续编辑请保存 .yeli.html 副本。只打开可信来源的可编辑文件。",
+  webDeliveryHint: "可编辑文件包含运行代码，仅从可信来源打开。",
+  sourceHint: ".md 仅保留原文和引用，不含图片数据。",
   printFailed: "无法打开打印预览，请重试或先导出只读 HTML 再打印。",
   imageNotLoaded: "图片未加载",
   exportImageUnavailable:
@@ -183,7 +255,7 @@ export const zhCN = {
   efficiencyGuideDescription: "查找快捷键，学习 Markdown 写法。",
   embeddedImage: "内嵌图片",
   exportFindings: "导出提醒",
-  exportActions: "导出",
+  exportActions: "分享与导出",
   exportMarkdown: "导出 Markdown",
   exportPreview: "导出预览",
   exportPreviewFrame: "只读 HTML 预览",
@@ -263,7 +335,7 @@ export const zhCN = {
   imageDetails: "图片说明",
   imageEmbedded: "图片已嵌入当前 页里 文件",
   imageEmbeddingUnavailableMarkdown:
-    "选择图片需要可编辑 Yeli 模板，请重新加载官方编辑器后重试。已有图片链接会保留。",
+    "Markdown 模式暂不支持嵌入图片文件，因为 .md 文件无法包含图片数据。已有的图片链接仍可保留。",
   imageSource: "图片地址",
   imageTitle: "图片标题",
   imageTooLarge:
@@ -338,7 +410,7 @@ export const zhCN = {
   pageWidthFull: "全宽",
   pageWidthWide: "宽屏",
   projectionPending: "正在更新文档视图…",
-  printDocument: "打印 / 存为 PDF",
+  printDocument: "浏览器打印 / 另存 PDF…",
   present: "演示",
   presentationClose: "关闭演示",
   presentationEnterFullscreen: "进入全屏",
@@ -348,7 +420,8 @@ export const zhCN = {
     "演示需要至少两个一级标题；没有一级标题时，需要至少两个二级标题。",
   previousPage: "上一页",
   read: "阅读",
-  readOnlyExportNotice: "适合分享阅读；继续编辑请保留原来的 .yeli.html 文件。",
+  readOnlyExportNotice:
+    "静态 HTML 不含编辑器，仅显示通过校验的内嵌图片。继续编辑请保留原文件。",
   readEditSelectionFallback:
     "已打开所选文字所在的段落，请重新选择要修改的文字。",
   readEditStaleFallback: "文档刚有新的修改，已打开对应段落。",
@@ -385,7 +458,7 @@ export const zhCN = {
   saveDownloadedFallback:
     "无法修改原文件，已准备 Markdown 下载副本，请确认下载完成。本页修改仍未保存。",
   saveMarkdownAssetsUnsupported:
-    "Markdown 无法打包内嵌图片。请下载可编辑 Yeli 文件保留图片，或移除图片后再保存 Markdown。修改仍保留在本页。",
+    "文档含有 .md 无法保留的内嵌文件，已阻止保存。修改和内嵌文件仍保留在本页；请先移除内嵌文件，再保存为 Markdown。",
   saveFile: "保存",
   saveStateClean: "已保存",
   saveStateFailed: "保存失败",
@@ -456,9 +529,6 @@ export const zhCN = {
   webLocalDocuments: "本机文档",
   webNewDocument: "新建 Markdown",
   webDownloadMarkdown: "下载 Markdown",
-  webDownloadYeli: "下载含图片的 Yeli",
-  webImageSaveHint:
-    "图片仅留在本机。保存时下载包含正文和图片的可编辑 .yeli.html 文件，原 Markdown 文件会保留。",
   webSaveOriginal: "保存到原 Markdown",
   webIntro: "Markdown 仅留在本机，不上传文件。",
   webGuidance: "本地编辑说明",
@@ -466,7 +536,7 @@ export const zhCN = {
   webPersistence:
     "草稿和历史保存在当前浏览器；清理浏览器数据会删除，请另存文件备份。",
   webSaveIntro:
-    "纯文本可经授权写回连接的 Markdown 文件，或下载 Markdown；含内嵌图片时下载 .yeli.html。当前页面可离线编辑，重新打开页面需加载网站资源。",
+    "连接文件后，经授权可写回原文件，否则下载 Markdown。当前页面可离线编辑，重新打开页面需加载网站资源。",
   webEmptyDocuments: "暂无本机文档，可新建或打开 Markdown。",
   webHasDraft: "有本机草稿",
   webBaselineOnly: "本机基线",

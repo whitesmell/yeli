@@ -1,3 +1,4 @@
+import { sameTheme, type StoredTheme } from "../document/theme.ts";
 import type { YeliAsset } from "../document/model.ts";
 import type { DocumentMutationBlockKind } from "../document/store.ts";
 
@@ -129,6 +130,7 @@ export interface LocalInstance {
 }
 
 export interface RecoverySnapshot {
+  theme?: StoredTheme;
   assets?: YeliAsset[];
   revision: number;
   source: string;
@@ -270,6 +272,7 @@ export class LocalDocumentRepository {
     if (
       latest &&
       latest.sourceHash === snapshot.sourceHash &&
+      sameTheme(latest.theme ?? null, snapshot.theme ?? null) &&
       latest.revision === snapshot.revision
     ) {
       return latest;

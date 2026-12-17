@@ -151,6 +151,12 @@ non-finite numbers, cycles, class instances, and other non-JSON values are
 rejected before they can enter live objects. Implementations copy properties;
 they never prototype-merge payload objects.
 
+## Portable theme
+
+The optional v1 field `settings.theme` uses an identifier matching `^[a-z][a-z0-9-]{0,31}$`. Writers offer `yeli`, `report` and `manuscript`. Missing, unknown (such as `paper`) and older arbitrary safe JSON values display as Yeli. Preserve them and sibling settings unless the user explicitly changes the theme. Never interpolate an ID or legacy value into CSS, executable code or resource URLs.
+
+A theme transaction advances document and manifest revision, participates in dirty tracking, undo, recovery and history, and preserves Markdown, YAML and sourceHash. Theme writes require a current revision. Hash-only Markdown operations preserve the current settings. The on-disk fingerprint still gates overwrite. Screen preferences and print options do not enter portable settings. A script-disabled shell preview remains the bounded, escaped source preview.
+
 ## Canonical Markdown encoding
 
 Import first normalizes CRLF and lone CR to LF. Encoding then:

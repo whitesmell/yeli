@@ -90,6 +90,10 @@ test("keeps document measure and structural density stable across Read and Edit"
 test("keeps ordinary and heading-table blank lines stable while interacting", async ({
   page,
 }) => {
+  const originalArtifact = readFileSync(artifactPath, "utf8");
+  const original = await parseYeliArtifact(originalArtifact);
+  expect(original.ok).toBe(true);
+  if (!original.ok) throw new Error("Invalid blank-line fixture");
   await page.goto(pathToFileURL(artifactPath).href);
   await page.getByRole("button", { name: "编辑", exact: true }).click();
 
@@ -130,16 +134,36 @@ test("keeps ordinary and heading-table blank lines stable while interacting", as
         return {
           height: rect.height,
           nextTop,
+          nextContentTop:
+            surface && nextTop !== undefined
+              ? nextTop -
+                surface.getBoundingClientRect().top -
+                surface.clientTop +
+                surface.scrollTop
+              : undefined,
           scrollTop: surface?.scrollTop ?? 0,
+          pageScrollTop: window.scrollY,
+          surfaceTop: surface?.getBoundingClientRect().top,
+          activeElement: document.activeElement?.className,
         };
       });
     const expectStable = (
       before: Awaited<ReturnType<typeof measure>>,
       after: Awaited<ReturnType<typeof measure>>,
     ) => {
-      expect(after.height).toBeCloseTo(before.height, 4);
-      expect(after.nextTop).toBeCloseTo(before.nextTop!, 4);
-      expect(after.scrollTop).toBeCloseTo(before.scrollTop, 4);
+      const diagnostic = JSON.stringify({ before, after });
+      expect(after.height, diagnostic).toBeCloseTo(before.height, 4);
+      expect(after.nextTop, diagnostic).toBeCloseTo(before.nextTop!, 4);
+      expect(after.nextContentTop, diagnostic).toBeCloseTo(
+        before.nextContentTop!,
+        4,
+      );
+      expect(after.scrollTop, diagnostic).toBeCloseTo(before.scrollTop, 4);
+      expect(after.pageScrollTop, diagnostic).toBeCloseTo(
+        before.pageScrollTop,
+        4,
+      );
+      expect(after.surfaceTop, diagnostic).toBeCloseTo(before.surfaceTop!, 4);
     };
 
     const before = await measure();
@@ -153,8 +177,35 @@ test("keeps ordinary and heading-table blank lines stable while interacting", as
 
     await expect(blank.locator(".block-menu-trigger")).toHaveCount(0);
     await expect(blank.locator(".block-insert-trigger")).toHaveCount(1);
-    await blank.locator(".block-insert-trigger").click();
+    const trigger = blank.locator(".block-insert-trigger");
+    await trigger.hover();
     await expect(blank.locator(".block-empty-menu")).toBeVisible();
+    const hitTest = await trigger.evaluate((element) => {
+      const triggerBox = element.getBoundingClientRect();
+      const menuBox = element
+        .closest(".block-gutter")!
+        .querySelector(".block-empty-menu")!
+        .getBoundingClientRect();
+      return {
+        overlaps:
+          menuBox.left < triggerBox.right &&
+          menuBox.right > triggerBox.left &&
+          menuBox.top < triggerBox.bottom &&
+          menuBox.bottom > triggerBox.top,
+        receivesPointer: element.contains(
+          document.elementFromPoint(
+            triggerBox.left + triggerBox.width / 2,
+            triggerBox.top + triggerBox.height / 2,
+          ),
+        ),
+      };
+    });
+    expect(hitTest.overlaps, "menu must not cover its own trigger").toBe(false);
+    expect(hitTest.receivesPointer, "trigger must receive the click").toBe(
+      true,
+    );
+    expectStable(before, await measure());
+    await trigger.click();
     await expect(
       blank.locator('[data-command-id="insert.heading1"]'),
     ).toBeVisible();
@@ -162,10 +213,233 @@ test("keeps ordinary and heading-table blank lines stable while interacting", as
       0,
     );
     expectStable(before, await measure());
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expectStable(before, await measure());
+    await trigger.focus();
+    expectStable(before, await measure());
     await page.keyboard.press("Escape");
+    await expect(blank.locator(".block-empty-menu")).toHaveCount(0);
+    expectStable(before, await measure());
   }
 
   await expectSaveState(page, "已保存");
+  await page.getByRole("button", { name: /^(?:更多|菜单)$/u }).click();
+  const pending = page.waitForEvent("download");
+  await page.locator('[data-menu-action="save"]').click();
+  const downloadPath = await (await pending).path();
+  expect(downloadPath).not.toBeNull();
+  const savedArtifact = readFileSync(downloadPath, "utf8");
+  const saved = await parseYeliArtifact(savedArtifact);
+  expect(saved.ok).toBe(true);
+  if (!saved.ok) throw new Error("Invalid saved blank-line artifact");
+  expect(saved.markdown).toBe(original.markdown);
+  expect(projectShell(savedArtifact).hash).toBe(
+    projectShell(originalArtifact).hash,
+  );
+  expect(saved.freshness.manifest.status).toBe("fresh");
+});
+
+test("keeps a constrained blank-line menu scrollable and its commands reachable", async ({
+  page,
+  browserName,
+  isMobile,
+}) => {
+  const originalArtifact = readFileSync(artifactPath, "utf8");
+  const original = await parseYeliArtifact(originalArtifact);
+  expect(original.ok).toBe(true);
+  if (!original.ok) throw new Error("Invalid constrained menu fixture");
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.goto(pathToFileURL(artifactPath).href);
+  await page.getByRole("button", { name: "编辑", exact: true }).click();
+  const blank = page.locator(".block-blank").first();
+  await blank.scrollIntoViewIfNeeded();
+  await blank.locator(".block-content-editable").focus();
+  const trigger = blank.locator(".block-insert-trigger");
+  await trigger.hover();
+  const menu = blank.locator(".block-empty-menu");
+  await expect(menu).toBeVisible();
+  const geometry = await menu.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const triggerRect = element
+      .closest(".block-gutter")!
+      .querySelector(".block-insert-trigger")!
+      .getBoundingClientRect();
+    return {
+      clipped: element.scrollHeight > element.clientHeight,
+      separated:
+        rect.bottom <= triggerRect.top || rect.top >= triggerRect.bottom,
+    };
+  });
+  expect(geometry.separated).toBe(true);
+  expect(geometry.clipped, "fixture must exercise menu scrolling").toBe(true);
+  await menu.hover();
+  // The WebKit mobile driver has no wheel support; this exercises element
+  // scrolling and its captured scroll event, not a touch swipe.
+  if (browserName === "webkit" && isMobile) {
+    await menu.evaluate((element) => element.scrollBy(0, 200));
+  } else {
+    await page.mouse.wheel(0, 200);
+  }
+  await expect(menu).toBeVisible();
+  await expect
+    .poll(() => menu.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
+  const commands = menu.locator("button[data-command-id]");
+  const commandCount = await commands.count();
+  expect(commandCount).toBeGreaterThan(1);
+  await commands.first().focus();
+  for (let index = 1; index < commandCount; index += 1) {
+    await page.keyboard.press(
+      browserName === "webkit" && process.platform === "darwin"
+        ? "Alt+Tab"
+        : "Tab",
+    );
+    await expect(commands.nth(index)).toBeFocused();
+    await expect(commands.nth(index)).toBeInViewport();
+  }
+  const lastCommand = commands.last();
+  await expect(lastCommand).toHaveAttribute(
+    "data-command-id",
+    "template.meeting-notes",
+  );
+  await expect(menu.locator(".block-command-menu-heading")).toBeInViewport();
+  const headingCount = await page.locator(".block-heading").count();
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveCount(0);
+  await expect
+    .poll(() => page.locator(".block-heading").count())
+    .toBeGreaterThan(headingCount);
+  await documentShortcut(page, "Meta+z");
+  await expect(page.locator(".block-heading")).toHaveCount(headingCount);
+  await trigger.focus();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  const surface = page.locator(".edit-surface");
+  const beforeScroll = await surface.evaluate((element) => element.scrollTop);
+  const surfaceBox = await surface.boundingBox();
+  expect(surfaceBox).not.toBeNull();
+  await page.mouse.move(
+    surfaceBox!.x + surfaceBox!.width - 2,
+    surfaceBox!.y + surfaceBox!.height / 2,
+  );
+  if (browserName === "webkit" && isMobile) {
+    await surface.evaluate((element) => element.scrollBy(0, 200));
+  } else {
+    await page.mouse.wheel(0, 200);
+  }
+  await expect
+    .poll(() => surface.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(beforeScroll);
+  await expect(menu).toHaveCount(0);
+  await expectSaveState(page, "未保存");
+  await page.getByRole("button", { name: /^(?:更多|菜单)$/u }).click();
+  const pending = page.waitForEvent("download");
+  await page.locator('[data-menu-action="save"]').click();
+  const downloadPath = await (await pending).path();
+  const savedArtifact = readFileSync(downloadPath, "utf8");
+  const saved = await parseYeliArtifact(savedArtifact);
+  expect(saved.ok).toBe(true);
+  if (!saved.ok) throw new Error("Invalid saved constrained menu artifact");
+  expect(saved.markdown).toBe(original.markdown);
+  expect(projectShell(savedArtifact).hash).toBe(
+    projectShell(originalArtifact).hash,
+  );
+  expect(saved.freshness.manifest.status).toBe("fresh");
+});
+
+test("preserves committed paragraph edits through pointer and keyboard block insertion and undo", async ({
+  page,
+  isMobile,
+}) => {
+  const originalArtifact = readFileSync(artifactPath, "utf8");
+  const original = await parseYeliArtifact(originalArtifact);
+  expect(original.ok).toBe(true);
+  if (!original.ok) throw new Error("Invalid menu transaction fixture");
+  await page.goto(pathToFileURL(artifactPath).href);
+  await page.getByRole("button", { name: "编辑", exact: true }).click();
+  const paragraph = page.locator(".block-paragraph").first();
+  const to = Number(await paragraph.getAttribute("data-source-to"));
+  const trailingNewline = /\r?\n$/u.exec(original.markdown.slice(0, to));
+  const insertionOffset = to - (trailingNewline?.[0].length ?? 0);
+  const suffix = " menu-focus";
+  const expected =
+    original.markdown.slice(0, insertionOffset) +
+    suffix +
+    original.markdown.slice(insertionOffset);
+  const editable = paragraph.locator(".block-content-editable");
+  await editable.focus();
+  await editable.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  });
+  await page.keyboard.type(suffix);
+  await page
+    .locator(".block-blank")
+    .first()
+    .locator(".block-content-editable")
+    .focus();
+  await expect(paragraph).toHaveAttribute(
+    "data-source-to",
+    String(to + suffix.length),
+  );
+  const headingCount = await page.locator(".block-heading").count();
+  for (const activation of ["pointer", "keyboard"]) {
+    const blank = page.locator(".block-blank").first();
+    const trigger = blank.locator(".block-insert-trigger");
+    if (activation === "pointer") {
+      await blank.hover();
+      if (isMobile) await trigger.tap();
+      else await trigger.click();
+    } else {
+      await trigger.focus();
+      await page.keyboard.press("Escape");
+      await expect(blank.locator(".block-empty-menu")).toHaveCount(0);
+      await page.keyboard.press("Enter");
+    }
+    const menu = blank.locator(".block-empty-menu");
+    await expect(menu).toBeVisible();
+    await expect(paragraph).toHaveAttribute(
+      "data-source-to",
+      String(to + suffix.length),
+    );
+    const headingCommand = menu.locator('[data-command-id="insert.heading1"]');
+    if (activation === "keyboard") {
+      await headingCommand.focus();
+      await page.keyboard.press("Enter");
+    } else {
+      await headingCommand.click();
+    }
+    await expect(page.locator(".block-heading")).toHaveCount(headingCount + 1);
+    await documentShortcut(page, "Meta+z");
+    await expect(page.locator(".block-heading")).toHaveCount(headingCount);
+  }
+  await expectSaveState(page, "未保存");
+  await page.getByRole("button", { name: /^(?:更多|菜单)$/u }).click();
+  const pending = page.waitForEvent("download");
+  await page.locator('[data-menu-action="save"]').click();
+  const downloadPath = await (await pending).path();
+  expect(downloadPath).not.toBeNull();
+  const savedArtifact = readFileSync(downloadPath, "utf8");
+  const saved = await parseYeliArtifact(savedArtifact);
+  expect(saved.ok).toBe(true);
+  if (!saved.ok) throw new Error("Invalid saved menu transaction artifact");
+  expect(saved.markdown).toBe(expected);
+  expect(projectShell(savedArtifact).hash).toBe(
+    projectShell(originalArtifact).hash,
+  );
+  expect(saved.freshness.manifest.status).toBe("fresh");
 });
 
 test("commits one rendered paragraph and reflects it in Read", async ({
@@ -363,6 +637,11 @@ test("selects table dimensions and edits rows and columns from the focused table
     .first()
     .focus();
   await expect(tools).toBeHidden();
+  await expect(
+    page
+      .locator('[data-block-kind="paragraph"] [contenteditable="true"]')
+      .first(),
+  ).toBeFocused();
 });
 
 test("routes top, line-side, and block actions through scoped commands", async ({
@@ -487,6 +766,14 @@ test("splits list items, deletes blank blocks, and converts a cross-block select
   await page.mouse.up();
   const multiToolbar = page.locator(".multi-block-toolbar");
   await expect(multiToolbar).toBeVisible();
+  expect(
+    await selectedItems.evaluateAll((items) => {
+      const range = getSelection()?.getRangeAt(0);
+      return items.map((item) =>
+        range?.intersectsNode(item.querySelector('[contenteditable="true"]')!),
+      );
+    }),
+  ).toEqual([true, true]);
   await multiToolbar.getByRole("button", { name: /区块类型/u }).click();
   await multiToolbar.getByRole("menuitem", { name: "转换为无序列表" }).click();
   await expect(selectedItems.locator(".list-marker")).toHaveText(["-", "-"]);
@@ -986,20 +1273,21 @@ test("keeps the active editor calm without a clipped blue rectangle", async ({
   expect(
     await paragraph.evaluate((element) => {
       const style = getComputedStyle(element);
-      const blockStyle = getComputedStyle(element.parentElement!);
       return {
-        blockShadow: blockStyle.boxShadow,
         outlineStyle: style.outlineStyle,
         outlineWidth: style.outlineWidth,
       };
     }),
   ).toMatchObject({
-    blockShadow: expect.stringMatching(
-      /rgba?\(248, 249, 252(?:, [\d.]+)?\) 0px 0px 0px [\d.]+px/u,
-    ),
     outlineStyle: "none",
     outlineWidth: "0px",
   });
+  await expect(paragraph).toBeFocused();
+  // WebKit can still be on the transparent first frame of the transition.
+  await expect(paragraph.locator("..")).toHaveCSS(
+    "box-shadow",
+    "rgb(248, 249, 252) 0px 0px 0px 5px",
+  );
 });
 
 test("supports document undo, redo, and save shortcuts", async ({ page }) => {
@@ -1035,4 +1323,68 @@ test("supports document undo, redo, and save shortcuts", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.keyboard.press("Meta+s");
   expect((await download).suggestedFilename()).toMatch(/\.yeli\.html$/u);
+});
+
+test("reverse drag selects both list items and releases the range on a new click", async ({
+  page,
+}) => {
+  await page.goto(pathToFileURL(artifactPath).href);
+  await page.locator(".primary-mode-switch button").click();
+  const items = page.locator('.block-list-item [contenteditable="true"]');
+  await items.nth(1).scrollIntoViewIfNeeded();
+  const [first, second] = await items.evaluateAll((nodes) =>
+    nodes.slice(0, 2).map((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rect = range.getClientRects()[0]!;
+      return { x: rect.left + 4, y: rect.top + rect.height / 2 };
+    }),
+  );
+  await page.mouse.move(second!.x, second!.y);
+  await page.mouse.down();
+  await page.mouse.move(first!.x, first!.y, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.locator(".multi-block-toolbar")).toBeVisible();
+  expect(
+    await items.evaluateAll((nodes) => {
+      const range = getSelection()!.getRangeAt(0);
+      return nodes.filter((node) => range.intersectsNode(node)).length;
+    }),
+  ).toBe(2);
+  await items.nth(1).click();
+  await expect(page.locator(".multi-block-toolbar")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => CSS.highlights?.has("yeli-block-selection") ?? false,
+    ),
+  ).toBe(false);
+});
+
+test("at 320px and 150% zoom each formatting control stays on screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(pathToFileURL(artifactPath).href);
+  await page.locator(".primary-mode-switch button").click();
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "1.5";
+  });
+  const paragraph = page
+    .locator('[data-block-kind="paragraph"] [contenteditable="true"]')
+    .first();
+  await paragraph.click();
+  await paragraph.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(range);
+    node.dispatchEvent(new Event("select", { bubbles: true }));
+  });
+  const toolbar = page.getByRole("toolbar", { name: "文本格式" });
+  await expect(toolbar).toBeVisible();
+  const buttons = toolbar.getByRole("button");
+  await expect(buttons).toHaveCount(7);
+  for (const button of await buttons.all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
 });

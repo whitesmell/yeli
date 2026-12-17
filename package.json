@@ -37,6 +37,8 @@
     "test:security": "vitest run tests/security && node scripts/check-policy.mjs",
     "validate:single": "node scripts/validate-single.ts",
     "benchmark:compression": "node scripts/benchmark-compression.mjs",
+    "benchmark:report": "node scripts/benchmark-report.mjs",
+    "test:print": "node tests/fixtures/check-print.mjs",
     "keygen:release": "node scripts/keygen.ts",
     "sign:release": "node scripts/sign-release.ts",
     "test:agent": "node scripts/test-agent-fixtures.mjs && vitest run tests/unit/agent-operations.test.ts tests/integration/agent-file-edit.test.ts tests/integration/agent-parity.test.ts",

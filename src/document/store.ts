@@ -1,3 +1,4 @@
+import { sameTheme, type StoredTheme } from "./theme.ts";
 import {
   createFrontmatterPropertyPatch,
   projectMarkdown,
@@ -30,6 +31,7 @@ export interface DocumentMutation {
 }
 
 export interface DocumentSnapshot {
+  theme: StoredTheme;
   assets: readonly YeliAsset[];
   canRedo: boolean;
   canUndo: boolean;
@@ -99,12 +101,14 @@ export class DocumentStore {
     revision: number,
     assets: readonly YeliAsset[],
     schedule?: ProjectionScheduler,
+    theme?: StoredTheme,
   );
   constructor(
     source: string,
     revision = 1,
     assetsOrSchedule: readonly YeliAsset[] | ProjectionScheduler = [],
     schedule: ProjectionScheduler = defaultScheduler,
+    theme: StoredTheme = null,
   ) {
     const assets =
       typeof assetsOrSchedule === "function" ? [] : [...assetsOrSchedule];
@@ -113,6 +117,7 @@ export class DocumentStore {
       typeof assetsOrSchedule === "function" ? assetsOrSchedule : schedule;
     this.#snapshot = {
       assets,
+      theme,
       canRedo: false,
       canUndo: false,
       dirty: false,
@@ -184,6 +189,7 @@ export class DocumentStore {
     source: string,
     assets: readonly YeliAsset[],
     operation = "replace-document",
+    theme = this.#snapshot.theme,
   ): DocumentTransactionResult | null {
     const transaction = createDocumentReplacement(
       this.#snapshot,
@@ -191,7 +197,12 @@ export class DocumentStore {
       assets,
       operation,
     );
-    if (transaction.patches.length === 0 && !transaction.assetDelta)
+    if (!sameTheme(theme, this.#snapshot.theme)) transaction.theme = theme;
+    if (
+      transaction.theme === undefined &&
+      transaction.patches.length === 0 &&
+      !transaction.assetDelta
+    )
       return null;
     return this.applyTransaction(transaction);
   }
@@ -287,6 +298,7 @@ export class DocumentStore {
     source: string,
     revision: number,
     assets: readonly YeliAsset[] = [],
+    theme: StoredTheme = null,
   ): void {
     this.#projectionJob += 1;
     this.#undo = [];
@@ -294,6 +306,7 @@ export class DocumentStore {
     const projection = projectMarkdown(source, revision);
     this.#publish({
       assets: [...assets],
+      theme,
       canRedo: false,
       canUndo: false,
       dirty: false,
@@ -372,6 +385,7 @@ export class DocumentStore {
     this.#publish({
       ...this.#snapshot,
       assets: result.assets,
+      theme: result.theme,
       canRedo: this.#redo.length > 0,
       canUndo: this.#undo.length > 0,
       dirty: true,

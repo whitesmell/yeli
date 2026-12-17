@@ -305,6 +305,33 @@ export async function replaceArtifactMarkdown(
   expectation: MutationExpectation,
   attribution?: AgentChangeAttribution,
 ): Promise<MutationResult> {
+  return updateContent(artifact, { source }, expectation, attribution);
+}
+
+export async function setArtifactTheme(
+  artifact: string,
+  theme: string,
+  expectation: MutationExpectation,
+) {
+  if (!["yeli", "report", "manuscript"].includes(theme))
+    throw new YeliOperationError(
+      "THEME_INVALID",
+      "Choose yeli, report or manuscript",
+    );
+  if (expectation.expectedRevision === undefined)
+    throw new YeliOperationError(
+      "REVISION_REQUIRED",
+      "Theme changes require --expected-revision",
+    );
+  return updateContent(artifact, { theme }, expectation);
+}
+
+async function updateContent(
+  artifact: string,
+  change: { source: string } | { theme: string },
+  expectation: MutationExpectation,
+  attribution?: AgentChangeAttribution,
+): Promise<MutationResult> {
   const parsed = await parseYeliArtifact(artifact);
   if (!parsed.ok) {
     throw new YeliOperationError(
@@ -313,10 +340,15 @@ export async function replaceArtifactMarkdown(
     );
   }
   assertExpectation(parsed.payload, parsed.freshness.sourceHash, expectation);
+  const theme = "theme" in change ? change.theme : undefined;
+  const source = "source" in change ? change.source : parsed.markdown;
   const updated = await createDocumentPayload(source, {
     docId: parsed.payload.docId,
     revision: parsed.payload.revision + 1,
-    settings: parsed.payload.settings,
+    settings:
+      theme === undefined
+        ? parsed.payload.settings
+        : { ...parsed.payload.settings, theme },
     assets: parsed.payload.assets,
     ...(!attribution && parsed.payload.agentSummary
       ? { agentSummary: parsed.payload.agentSummary }
@@ -354,8 +386,8 @@ export async function replaceArtifactMarkdown(
       ),
       changedLines: {
         startLine: 1,
-        deleteCount: previousLines,
-        insertedCount: insertedLines,
+        deleteCount: theme === undefined ? previousLines : 0,
+        insertedCount: theme === undefined ? insertedLines : 0,
       },
       ok: true,
       revision: updated.revision,

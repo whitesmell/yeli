@@ -50,7 +50,9 @@ import {
 } from "react";
 
 import { indexFrontmatter } from "../document/frontmatter.ts";
+import { moveTabFocus } from "./use-dialog-focus.ts";
 import { starterMarkdown } from "../document/starter.ts";
+import { storedTheme, displayTheme } from "../document/theme.ts";
 import { DocumentStore } from "../document/store.ts";
 import { deriveDisplayTitle } from "../document/title.ts";
 import { derivePresentation } from "../editor/presentation.ts";
@@ -68,6 +70,7 @@ import {
 } from "../editor/command-registry.ts";
 import type { TableDimensions } from "../editor/table-commands.ts";
 import type { YeliHost } from "../host/contracts.ts";
+import { saveKindForHost } from "../host/host.ts";
 import { en } from "../i18n/en.ts";
 import {
   LOCALE_STORAGE_KEY,
@@ -94,6 +97,8 @@ import { OutlinePanel } from "./outline-panel.tsx";
 import { PresentationOverlay } from "./presentation-overlay.tsx";
 import { captureReadEditTarget } from "./read-handoff.ts";
 import { ReadSurface } from "./read-surface.tsx";
+import { ResourceCheck } from "./resource-check.tsx";
+import { TemplateDialog } from "./template-dialog.tsx";
 import { ReconnectDialog } from "./reconnect-dialog.tsx";
 import { RecoveryDialog } from "./recovery-dialog.tsx";
 import { SearchOverlay } from "./search-overlay.tsx";
@@ -227,6 +232,8 @@ export function Workspace({ host }: { host: YeliHost }) {
         initialDocument?.markdown ?? starterMarkdown,
         initialDocument?.payload.revision ?? 12,
         initialDocument?.payload.assets ?? [],
+        undefined,
+        storedTheme(initialDocument?.payload.settings ?? {}),
       ),
   );
   const snapshot = useDocumentStore(store);
@@ -260,6 +267,14 @@ export function Workspace({ host }: { host: YeliHost }) {
   );
   const [discardWebRecovery, setDiscardWebRecovery] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [checkingImages, setCheckingImages] = useState(false);
+  const [choosingTemplate, setChoosingTemplate] = useState(false);
+  const templateShell =
+    host.kind === "artifact"
+      ? host.releaseTemplate
+      : host.webTemplate?.available
+        ? host.webTemplate.artifact
+        : "";
   const [efficiencyGuideOpen, setEfficiencyGuideOpen] = useState(false);
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [imagePreview, setImagePreview] = useState<ImagePreviewTarget | null>(
@@ -291,6 +306,13 @@ export function Workspace({ host }: { host: YeliHost }) {
     window.requestAnimationFrame(() => trigger?.isConnected && trigger.focus());
   };
   const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const fileDialogOpen = choosingTemplate || checkingImages;
+  const previousFileDialog = useRef(false);
+  useLayoutEffect(() => {
+    if (previousFileDialog.current && !fileDialogOpen)
+      moreButtonRef.current?.focus();
+    previousFileDialog.current = fileDialogOpen;
+  }, [fileDialogOpen]);
   const webGuidanceCloseRef = useRef<HTMLButtonElement>(null);
   const aboutReturnRef = useRef<HTMLElement | null>(null);
   const fontSizeTriggerRef = useRef<HTMLButtonElement>(null);
@@ -653,9 +675,11 @@ export function Workspace({ host }: { host: YeliHost }) {
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       if (
-        host.kind === "web" &&
-        (webWorkspaceBlocked ||
-          document.querySelector('[role="dialog"][aria-modal="true"]'))
+        checkingImages ||
+        choosingTemplate ||
+        (host.kind === "web" &&
+          (webWorkspaceBlocked ||
+            document.querySelector('[role="dialog"][aria-modal="true"]')))
       ) {
         if (matchesCommandShortcut("document.save", event))
           event.preventDefault();
@@ -719,6 +743,8 @@ export function Workspace({ host }: { host: YeliHost }) {
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [
+    checkingImages,
+    choosingTemplate,
     cycleFontSize,
     cyclePageWidth,
     host.kind,
@@ -747,6 +773,7 @@ export function Workspace({ host }: { host: YeliHost }) {
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      if (moreOpen) moreButtonRef.current?.focus();
       setInsertOpen(false);
       setMoreOpen(false);
       setPageWidthOpen(false);
@@ -890,13 +917,17 @@ export function Workspace({ host }: { host: YeliHost }) {
           : labels.saveStateClean;
   const saveReady =
     lifecycle.saveDisclosure !== null && !lifecycle.saveDisclosureLoading;
-  const saveKind = lifecycle.saveKind;
+  const saveKind = saveKindForHost(host);
 
   return (
     <div
+      data-document-theme={displayTheme(snapshot.theme)}
       className={`workspace-shell${host.kind === "web" ? " is-web" : ""} is-width-${pageWidth} is-font-${fontSize}${isRead ? " is-read" : " is-edit"}${focusMode ? " is-focus" : ""}`}
     >
-      <header className="workspace-topbar" inert={webWorkspaceBlocked}>
+      <header
+        className="workspace-topbar"
+        inert={webWorkspaceBlocked || checkingImages || choosingTemplate}
+      >
         <div className="topbar-leading">
           <button
             className="icon-button rail-toggle topbar-brand"
@@ -997,6 +1028,7 @@ export function Workspace({ host }: { host: YeliHost }) {
             </div>
             <div
               className="toolbar-popover-anchor"
+              onKeyDown={insertOpen ? moveTabFocus : undefined}
               onPointerEnter={openInsertMenu}
               onPointerLeave={(event) => {
                 if (!event.currentTarget.contains(document.activeElement)) {
@@ -1152,7 +1184,10 @@ export function Workspace({ host }: { host: YeliHost }) {
               {isRead ? labels.edit : labels.read}
             </button>
           </nav>
-          <div className="toolbar-popover-anchor">
+          <div
+            className="toolbar-popover-anchor"
+            onKeyDown={moreOpen ? moveTabFocus : undefined}
+          >
             <button
               className={
                 isRead ? "icon-button" : "tool-button topbar-menu-trigger"
@@ -1283,20 +1318,22 @@ export function Workspace({ host }: { host: YeliHost }) {
                     </button>
                   </>
                 ) : null}
-                <button
-                  data-menu-action="open"
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    void lifecycle.chooseFile(() =>
-                      fileInputRef.current?.click(),
-                    );
-                  }}
-                >
-                  <FolderOpenIcon aria-hidden="true" />
-                  {labels.openFile}
-                </button>
+                {!host.embeddedTrial ? (
+                  <button
+                    data-menu-action="open"
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      void lifecycle.chooseFile(() =>
+                        fileInputRef.current?.click(),
+                      );
+                    }}
+                  >
+                    <FolderOpenIcon aria-hidden="true" />
+                    {labels.openFile}
+                  </button>
+                ) : null}
                 <button
                   className="more-menu-save"
                   data-menu-action="save"
@@ -1315,11 +1352,9 @@ export function Workspace({ host }: { host: YeliHost }) {
                     <ArrowDownTrayIcon aria-hidden="true" />
                   )}
                   {host.kind === "web"
-                    ? saveKind === "artifact"
-                      ? labels.webDownloadYeli
-                      : lifecycle.canDirectSave
-                        ? labels.webSaveOriginal
-                        : labels.webDownloadMarkdown
+                    ? lifecycle.canDirectSave
+                      ? labels.webSaveOriginal
+                      : labels.webDownloadMarkdown
                     : lifecycle.canDirectSave
                       ? labels.saveFile
                       : labels.downloadUpdatedCopy}
@@ -1358,6 +1393,21 @@ export function Workspace({ host }: { host: YeliHost }) {
                   <DocumentPlusIcon aria-hidden="true" />
                   {labels.saveCopy}
                 </button>
+                {templateShell ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-haspopup="dialog"
+                    data-command-id="document.template"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      setChoosingTemplate(true);
+                    }}
+                  >
+                    <Squares2X2Icon aria-hidden="true" />
+                    {labels.newTemplate}
+                  </button>
+                ) : null}
                 {!isRead ? (
                   <button
                     data-menu-action="history"
@@ -1373,6 +1423,24 @@ export function Workspace({ host }: { host: YeliHost }) {
                 <div className="more-menu-section-label" role="presentation">
                   {labels.exportActions}
                 </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-menu-action="check-images"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setCheckingImages(true);
+                  }}
+                >
+                  <PhotoIcon aria-hidden="true" />
+                  {labels.resourceCheck}
+                </button>
+                {host.kind === "artifact" ? (
+                  <small className="menu-explanation">
+                    {labels.deliveryHint}
+                  </small>
+                ) : null}
                 {host.kind === "web" ? (
                   <>
                     <button
@@ -1383,7 +1451,7 @@ export function Workspace({ host }: { host: YeliHost }) {
                       aria-describedby={
                         lifecycle.yeliExportUnavailable
                           ? "yeli-export-unavailable"
-                          : undefined
+                          : "yeli-export-hint"
                       }
                       onClick={() => {
                         setMoreOpen(false);
@@ -1400,11 +1468,16 @@ export function Workspace({ host }: { host: YeliHost }) {
                       >
                         {lifecycle.yeliExportUnavailable}
                       </small>
-                    ) : null}
+                    ) : (
+                      <small id="yeli-export-hint" className="menu-explanation">
+                        {labels.webDeliveryHint}
+                      </small>
+                    )}
                   </>
                 ) : null}
                 <button
                   data-menu-action="export-markdown"
+                  aria-describedby="markdown-export-hint"
                   type="button"
                   role="menuitem"
                   onClick={() => {
@@ -1415,6 +1488,9 @@ export function Workspace({ host }: { host: YeliHost }) {
                   <DocumentTextIcon aria-hidden="true" />
                   {labels.exportMarkdown}
                 </button>
+                <small id="markdown-export-hint" className="menu-explanation">
+                  {labels.sourceHint}
+                </small>
                 <button
                   data-menu-action="export-html"
                   type="button"
@@ -1437,9 +1513,7 @@ export function Workspace({ host }: { host: YeliHost }) {
                   }}
                 >
                   <PrinterIcon aria-hidden="true" />
-                  {host.kind === "web"
-                    ? labels.webPrintDocument
-                    : labels.printDocument}
+                  {labels.printDocument}
                 </button>
                 <div className="popover-separator" role="separator" />
                 <div className="more-menu-section-label" role="presentation">
@@ -1744,7 +1818,7 @@ export function Workspace({ host }: { host: YeliHost }) {
         </aside>
       ) : null}
       <div
-        inert={webWorkspaceBlocked}
+        inert={webWorkspaceBlocked || checkingImages || choosingTemplate}
         className={`workspace-body${outlineOpen && !focusMode ? " has-outline" : ""}${((!isRead && inspectorOpen) || lifecycle.historyOpen || efficiencyGuideOpen) && !focusMode ? " has-inspector" : ""}`}
       >
         {outlineOpen && !focusMode ? (
@@ -1814,10 +1888,8 @@ export function Workspace({ host }: { host: YeliHost }) {
 
         {!isRead && inspectorOpen && !focusMode ? (
           <Inspector
+            portableTheme={host.kind === "artifact"}
             canEmbedImages={lifecycle.canEmbedImages}
-            imageEmbeddingNote={
-              host.kind === "web" ? labels.webImageSaveHint : undefined
-            }
             labels={labels}
             onClose={closeInspector}
             onClearSelection={closeInspector}
@@ -1894,18 +1966,20 @@ export function Workspace({ host }: { host: YeliHost }) {
         />
       ) : null}
 
-      <input
-        ref={fileInputRef}
-        className="sr-only"
-        type="file"
-        accept={host.fileAdapter.accept}
-        tabIndex={-1}
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          if (file) void lifecycle.openFile(file);
-          event.currentTarget.value = "";
-        }}
-      />
+      {!host.embeddedTrial ? (
+        <input
+          ref={fileInputRef}
+          className="sr-only"
+          type="file"
+          accept={host.fileAdapter.accept}
+          tabIndex={-1}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            if (file) void lifecycle.openFile(file);
+            event.currentTarget.value = "";
+          }}
+        />
+      ) : null}
 
       {lifecycle.webWorking ? (
         <WebChoiceDialog
@@ -2037,9 +2111,37 @@ export function Workspace({ host }: { host: YeliHost }) {
           </div>
         </WebChoiceDialog>
       ) : null}
+      {choosingTemplate ? (
+        <TemplateDialog
+          shell={templateShell}
+          locale={locale}
+          labels={labels}
+          onClose={() => setChoosingTemplate(false)}
+        />
+      ) : null}
+      {checkingImages ? (
+        <ResourceCheck
+          key={snapshot.revision}
+          revision={snapshot.revision}
+          sourceHash={snapshot.sourceHash}
+          buildArtifact={
+            lifecycle.canEmbedImages ? lifecycle.buildCurrentArtifact : null
+          }
+          onEmbed={lifecycle.embedImage}
+          payload={lifecycle.document?.payload}
+          onPrepare={lifecycle.prepareResourceChange}
+          assets={snapshot.assets}
+          source={snapshot.source}
+          labels={labels}
+          onClose={() => setCheckingImages(false)}
+        />
+      ) : null}
       {lifecycle.exportPreview ? (
         <ExportPreview
           artifact={lifecycle.exportPreview}
+          layout={lifecycle.layout}
+          onLayout={lifecycle.changeLayout}
+          onPrint={() => void lifecycle.printPreview()}
           labels={labels}
           onClose={() => {
             lifecycle.setExportPreview(null);

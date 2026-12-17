@@ -88,6 +88,8 @@ them in a fresh `agentSummary`, stamps `updatedAt`, and binds the summary to the
 resulting `sourceHash`. Yeli history displays this modifier and summary when the
 fresh file is opened; direct/manual edits without the pair remain unattributed.
 
+Use `yeli theme document.yeli.html --id report --expected-revision 9` after reading revision 9. The helper accepts only `yeli`, `report`, or `manuscript` and requires an expected revision. An optional expected hash must also match. The theme event advances the revision with zero deleted and inserted lines, unchanged Markdown hash and stable shell. Other operations preserve settings. Read the optional theme ID in pre-read or inspect the raw settings using get.
+
 `refresh` rebuilds the manifest without changing Markdown or incrementing the
 revision. It does not rewrite an external Agent summary or shell static
 preview. On POSIX, all writes first create a same-directory mode-`0600`

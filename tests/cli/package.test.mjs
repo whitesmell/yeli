@@ -281,6 +281,45 @@ describe("independently installed CLI tarball", () => {
     assert.ok(html.includes("Reviewed draft."));
   });
 
+  it("changes only the theme by revision and rejects stale or invalid updates", () => {
+    const path = join(directory, "portable.yeli.html");
+    writeFileSync(
+      path,
+      readFileSync(join(root, "dist/html/starter.en.yeli.html")),
+    );
+    const before = json(["get", path]);
+    const args = ["theme", path, "--id", "report"];
+    error([...args, "--expected-hash", before.sourceHash], "REVISION_REQUIRED");
+    const revision = ["--expected-revision", String(before.revision)];
+    const receipt = json([...args, ...revision]);
+    assert.equal(receipt.sourceHash, before.sourceHash);
+    assert.equal(receipt.revision, before.revision + 1);
+    assert.equal(receipt.shell.stable, true);
+    assert.equal(receipt.document.theme, "report");
+    assert.equal(receipt.events[0].operation, "theme");
+    const bytes = readFileSync(path);
+    error([...args, ...revision], "REVISION_MISMATCH");
+    error(
+      [
+        "theme",
+        path,
+        "--id",
+        "url(bad)",
+        "--expected-revision",
+        String(receipt.revision),
+      ],
+      "THEME_INVALID",
+    );
+    assert.deepEqual(readFileSync(path), bytes);
+    assert.equal(run(["extract", path]).stdout, before.markdown);
+    const html = join(directory, "themed.html");
+    json(["export-static", path, "--output", html]);
+    assert.match(
+      readFileSync(html, "utf8"),
+      /font-variant-numeric:tabular-nums[^}]*\}h1,h2,h3\{color:#16476b/u,
+    );
+  });
+
   it("supports inspect, metadata, refresh and replacement copies through the installed helper", () => {
     const artifact = join(directory, "metadata.yeli.html");
     const markdown = join(directory, "metadata.md");

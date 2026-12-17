@@ -37,6 +37,7 @@
     "scripts/sign-release.ts",
     "scripts/validate-single.ts",
     "tests/unit",
+    "tests/fixtures/delivery.ts",
     "tests/integration",
     "tests/security",
     "tests/browser"
