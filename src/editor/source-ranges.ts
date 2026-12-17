@@ -42,8 +42,16 @@ export type SourcePatchResult =
       undoEntries: 1;
     };
 
-export function sourceHash(source: string): string {
-  return sha256Fallback(source);
+// A store validates the previous source, commits the new one, then projects
+// that same string. Keep just its latest digest, never a history of drafts.
+const latestHashes = new WeakMap<object, { source: string; hash: string }>();
+
+export function sourceHash(source: string, owner?: object): string {
+  const cached = owner && latestHashes.get(owner);
+  if (cached && cached.source === source) return cached.hash;
+  const hash = sha256Fallback(source);
+  if (owner) latestHashes.set(owner, { source, hash });
+  return hash;
 }
 
 export function createSourcePatch(

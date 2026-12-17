@@ -53,6 +53,32 @@ function patch(
 }
 
 describe("document transactions", () => {
+  it("rechecks exact source even when the revision and cached hash match", () => {
+    const owner = {};
+    const original = state("正文 A");
+    const transaction = {
+      expectedRevision: original.revision,
+      expectedSourceHash: original.sourceHash,
+      operation: "replace",
+      patches: [patch(original, { from: 0, to: 2 }, "新版")],
+    };
+    expect(sourceHash(original.source, owner)).toBe(original.sourceHash);
+    expect(
+      applyDocumentTransaction(
+        { ...original, source: "正文 B" },
+        transaction,
+        owner,
+      ),
+    ).toMatchObject({ ok: false, code: "STALE_SOURCE_HASH" });
+    expect(
+      applyDocumentTransaction(original, transaction, owner),
+    ).toMatchObject({
+      ok: true,
+      sourceHash: sourceHash("新版 A"),
+    });
+    expect(sourceHash(original.source, owner)).toBe(original.sourceHash);
+  });
+
   it("keeps missing-property removal inside the BOM frontmatter block", () => {
     const source = "\ufeff---\ntitle: Original\n---\nBody\n";
     const store = new DocumentStore(source);

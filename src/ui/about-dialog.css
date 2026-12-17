@@ -27,6 +27,7 @@
 .about-brand .yeli-logo {
   width: 110px;
   height: auto;
+  pointer-events: none;
 }
 
 .about-brand > span {

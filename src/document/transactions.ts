@@ -221,13 +221,14 @@ export function createDocumentReplacement(
 export function applyDocumentTransaction(
   state: DocumentTransactionState,
   transaction: DocumentTransaction,
+  hashOwner?: object,
 ): DocumentTransactionResult {
   if (state.revision !== transaction.expectedRevision) {
     return failure(state, "STALE_REVISION");
   }
   if (
     state.sourceHash !== transaction.expectedSourceHash ||
-    sourceHash(state.source) !== transaction.expectedSourceHash
+    sourceHash(state.source, hashOwner) !== transaction.expectedSourceHash
   ) {
     return failure(state, "STALE_SOURCE_HASH");
   }
@@ -309,7 +310,7 @@ export function applyDocumentTransaction(
     return { after, before: patch.range };
   });
   const nextRevision = state.revision + 1;
-  const nextSourceHash = sourceHash(nextSource);
+  const nextSourceHash = sourceHash(nextSource, hashOwner);
   const nextState: DocumentTransactionState = {
     assets: nextAssets,
     revision: nextRevision,

@@ -112,7 +112,7 @@ export class DocumentStore {
   ) {
     const assets =
       typeof assetsOrSchedule === "function" ? [] : [...assetsOrSchedule];
-    const projection = projectMarkdown(source, revision);
+    const projection = projectMarkdown(source, revision, this);
     this.#schedule =
       typeof assetsOrSchedule === "function" ? assetsOrSchedule : schedule;
     this.#snapshot = {
@@ -168,7 +168,7 @@ export class DocumentStore {
   applyTransaction(
     transaction: DocumentTransaction,
   ): DocumentTransactionResult {
-    const result = applyDocumentTransaction(this.#snapshot, transaction);
+    const result = applyDocumentTransaction(this.#snapshot, transaction, this);
     if (!result.ok) return result;
     this.#undo.push(result.inverse);
     this.#redo = [];
@@ -233,6 +233,7 @@ export class DocumentStore {
     const currentProjection = projectMarkdown(
       this.#snapshot.source,
       this.#snapshot.revision,
+      this,
     );
     return this.applyPatch(
       createFrontmatterPropertyPatch(currentProjection, key, value),
@@ -303,7 +304,7 @@ export class DocumentStore {
     this.#projectionJob += 1;
     this.#undo = [];
     this.#redo = [];
-    const projection = projectMarkdown(source, revision);
+    const projection = projectMarkdown(source, revision, this);
     this.#publish({
       assets: [...assets],
       theme,
@@ -341,14 +342,18 @@ export class DocumentStore {
         };
       }
     }
-    return applyDocumentTransaction(this.#snapshot, {
-      ...transaction,
-      expectedRevision: this.#snapshot.revision,
-      patches: transaction.patches.map((patch) => ({
-        ...patch,
-        revision: this.#snapshot.revision,
-      })),
-    });
+    return applyDocumentTransaction(
+      this.#snapshot,
+      {
+        ...transaction,
+        expectedRevision: this.#snapshot.revision,
+        patches: transaction.patches.map((patch) => ({
+          ...patch,
+          revision: this.#snapshot.revision,
+        })),
+      },
+      this,
+    );
   }
 
   #acceptTransactionResult(
@@ -407,7 +412,7 @@ export class DocumentStore {
         return;
       }
       try {
-        const next = projectMarkdown(source, revision);
+        const next = projectMarkdown(source, revision, this);
         const projection: BlockProjection = {
           ...next,
           blocks: retainUnchangedBlockIds(

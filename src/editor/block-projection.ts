@@ -267,13 +267,14 @@ function startsDistinctBlock(lines: Line[], index: number): boolean {
 export function projectMarkdown(
   source: string,
   revision: number,
+  hashOwner?: object,
 ): BlockProjection {
   if (!Number.isSafeInteger(revision) || revision < 0) {
     throw new RangeError(
       "Projection revision must be a non-negative safe integer",
     );
   }
-  const hash = sourceHash(source);
+  const hash = sourceHash(source, hashOwner);
   const blocks: SourceBlock[] = [];
   const frontmatter = indexFrontmatter(source);
   let start = 0;

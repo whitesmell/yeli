@@ -49,7 +49,17 @@ async function pointerHold(page: Page, brand: Locator, touch: boolean) {
     });
     await session.detach();
   } else {
-    await brand.click({ delay: 2100 });
+    // Keep a real button press down for the full interval, measured in
+    // the page after Firefox has delivered pointerdown.
+    await brand.hover();
+    await page.mouse.down();
+    try {
+      await page.evaluate(
+        () => new Promise<void>((resolve) => window.setTimeout(resolve, 2100)),
+      );
+    } finally {
+      await page.mouse.up();
+    }
   }
 }
 
@@ -84,14 +94,39 @@ for (const locale of ["zh-CN", "en"]) {
     await expect(brand).not.toHaveAttribute("title");
     await expect(version).not.toHaveAttribute("title");
     await expect(brand).toHaveCSS("cursor", "default");
+    const gesture = await dialog.evaluateHandle((node) => {
+      const events: string[] = [];
+      for (const type of [
+        "pointerdown",
+        "pointerup",
+        "pointerout",
+        "pointercancel",
+        "click",
+        "blur",
+      ]) {
+        node.addEventListener(
+          type,
+          (event) => {
+            const target = (event.target as Element).closest("button");
+            events.push(
+              `${Math.round(performance.now())} ${type} ${target?.className}`,
+            );
+          },
+          true,
+        );
+      }
+      return events;
+    });
     await pointerHold(page, brand, isMobile && browserName === "chromium");
     await expect(detail).toHaveCount(0);
     await version.click();
     await version.click();
     await pointerHold(page, brand, isMobile && browserName === "chromium");
-    await expect(detail.locator(".about-brand-marks > span")).toHaveCount(
-      brandContentDigests.length,
-    );
+    await expect(
+      detail.locator(".about-brand-marks > span"),
+      JSON.stringify(await gesture.jsonValue()),
+    ).toHaveCount(brandContentDigests.length);
+    await gesture.dispose();
     expect(
       (await detail.locator(".about-brand-marks > span").allTextContents()).map(
         contentDigest,
