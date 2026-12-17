@@ -4,16 +4,29 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Let your Agent deliver a document you can keep editing. Yeli puts the Markdown,
-editor, renderer, and embedded images in one `.yeli.html` file.
-Open it in a browser to read, edit, and present offline.
+Yeli puts your Markdown, editor, and embedded images in one `.yeli.html` file.
+Start writing yourself or pick up a document from an external Agent.
+Take the file to another computer and open it in a browser to read, edit,
+and present offline.
 
-**[Start with an Agent](#start-with-an-agent)** ·
-[Try the editor](https://yeli.zetury.com/sample.en.yeli.html) ·
-[Website](https://yeli.zetury.com/?lang=en) ·
+**[Try editing a report](https://yeli.zetury.com/?lang=en#editor)** ·
+[Edit Markdown online](https://yeli.zetury.com/editor/) ·
+[Start with an Agent](#start-with-an-agent) ·
 [User guide](https://yeli.zetury.com/docs/en/index.html) ·
 [Agent guide](docs/agent-quickstart.md) ·
 [Contribute](CONTRIBUTING.md)
+
+## Get started
+
+1. [Visit the homepage](https://yeli.zetury.com/?lang=en#editor), choose **Try editing here**, then **Edit**. Change the report title.
+2. Choose **Menu → Save a copy**. The trial opens a built-in report only. Refreshing or leaving the page clears your edits, so download your copy first.
+3. Disconnect from the network and open the downloaded `.yeli.html` from disk. Check the new title and keep writing.
+
+Already have a `.md` file? Open it in the [online editor](https://yeli.zetury.com/editor/).
+Your file stays on your device. Saving downloads Markdown. Choose **Export editable .yeli.html**
+to take the editor with you.
+
+![Yeli editor with an outline, document properties, and an editing canvas](site/assets/editor.en.webp)
 
 ## Start with an Agent
 
@@ -36,8 +49,6 @@ configuration change is needed.
 See the [Agent quick start](docs/agent-quickstart.md) for prerequisites and
 commands, or [build the tools yourself](#build-from-source).
 
-![Yeli editor example with an outline, document properties, and a Markdown editing canvas](site/assets/editor.en.png)
-
 ## Why Yeli?
 
 - **Write on the page.** Edit Markdown in a WYSIWYG block canvas, with headings,
@@ -56,15 +67,15 @@ commands, or [build the tools yourself](#build-from-source).
 The interface and starter documents support Simplified Chinese and English.
 Changing the interface language leaves your document language and text intact.
 
-## Get started
+## From template to publication
 
-1. Open the **[English example](https://yeli.zetury.com/sample.en.yeli.html)**
-   or **[中文示例](https://yeli.zetury.com/sample.zh-CN.yeli.html)** in your browser.
-2. Choose **Edit**, change a paragraph, and give the document a title.
-3. Open **More → Save a copy**. Yeli asks for a destination or downloads a new
-   `.yeli.html` file, depending on your browser.
-4. Open the saved file from disk and confirm your edits are there. You can
-   continue working offline. Keep an untouched starter for your next document.
+Open the [English example](https://yeli.zetury.com/sample.en.yeli.html) or
+[Chinese example](https://yeli.zetury.com/sample.zh-CN.yeli.html) to try these features.
+
+- **Start a document.** Choose **More → New from template** for a project brief, meeting record, or reading journal in English or Chinese. Each download leaves the current document and draft intact.
+- **Choose a theme.** Switch between Yeli, Report, and Manuscript in document properties. The theme travels with the editable copy and leaves the Markdown unchanged.
+- **Check images before sharing.** Compare sizes before confirming compression. Yeli keeps the originals, so the file may grow until you separately confirm cleanup of unreferenced images.
+- **Prepare a reading copy.** Add a cover and automatic table of contents in [Export Preview](https://yeli.zetury.com/docs/en/yeli/export.html). Paper size, margins, and type size affect estimated page breaks. Check your browser’s print preview for final pagination and support for optional headers, footers, and page numbers.
 
 No installation or account is needed to use a Yeli file. To build your own
 starter, see [Build from source](#build-from-source).

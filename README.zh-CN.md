@@ -4,16 +4,27 @@
 
 [English](README.md) · 简体中文
 
-让 Agent 交付一份你能继续编辑的文档。页里把 Markdown 原文、编辑器、
-渲染器和内嵌图片放进一份 `.yeli.html`。
-用浏览器打开，离线阅读、编辑与演示。
+页里把 Markdown 原文、编辑器和内嵌图片放进一份 `.yeli.html`。
+你可以自己写，也可以接着编辑外部 Agent 交付的文档。
+把文件带到另一台电脑，用浏览器打开就能离线阅读、编辑与演示。
 
-**[让 Agent 开始](#让-agent-开始)** ·
-[体验编辑器](https://yeli.zetury.com/sample.zh-CN.yeli.html) ·
-[官网](https://yeli.zetury.com/?lang=zh-CN) ·
+**[在官网试改报告](https://yeli.zetury.com/?lang=zh-CN#editor)** ·
+[在线编辑 Markdown](https://yeli.zetury.com/editor/) ·
+[让 Agent 开始](#让-agent-开始) ·
 [使用文档](https://yeli.zetury.com/docs/zh-CN/index.html) ·
 [Agent 指南](docs/agent-quickstart.zh-CN.md) ·
 [参与贡献](CONTRIBUTING.zh-CN.md)
+
+## 开始使用
+
+1. [打开官网](https://yeli.zetury.com/?lang=zh-CN#editor)，选择**在本页试改报告**，点击**编辑**，改一下标题。
+2. 选择**菜单 → 保存副本**。试用区只打开内置报告，刷新或离开页面会清除试改内容，请先下载。
+3. 断开网络，从磁盘打开下载的 `.yeli.html`，确认新标题还在，继续写作。
+
+已有自己的 `.md` 文件？用[在线编辑器](https://yeli.zetury.com/editor/)在本机打开它。
+文件不会上传。保存时下载 Markdown，想把编辑器一起带走时，选择**导出可编辑 .yeli.html**。
+
+![页里编辑器中的目录、文档属性与编辑画布](site/assets/editor.webp)
 
 ## 让 Agent 开始
 
@@ -34,8 +45,6 @@
 环境要求与完整命令见 [Agent 快速入门](docs/agent-quickstart.zh-CN.md)，
 也可[自行构建工具](#从源码构建)。
 
-![Yeli 编辑器示例：目录、文档属性与 Markdown 编辑画布](site/assets/editor.png)
-
 ## 为什么用页里？
 
 - **直接编辑，所见即所得。** 在区块画布里使用标题、列表、待办、表格、链接与
@@ -51,15 +60,15 @@
 应用界面与起始文档均支持简体中文和英文。
 切换界面语言不会改写文档语言或正文。
 
-## 开始使用
+## 从模板到分享
 
-1. 在浏览器打开**[中文示例](https://yeli.zetury.com/sample.zh-CN.yeli.html)**
-   或 **[English example](https://yeli.zetury.com/sample.en.yeli.html)**。
-2. 点击**编辑**，修改一段文字，再给文档起一个标题。
-3. 选择**更多 → 保存副本**。根据浏览器能力，页里会让你选择保存位置，
-   或下载一份新的 `.yeli.html`。
-4. 从磁盘打开保存的文件，确认修改已经保留，之后即可离线继续写作。
-   另留一份未修改的起始文档，供下次使用。
+打开[中文示例](https://yeli.zetury.com/sample.zh-CN.yeli.html)或
+[英文示例](https://yeli.zetury.com/sample.en.yeli.html)，试试以下操作。
+
+- **新建文档。** 选择**更多 → 从模板新建**，用中英文项目简报、会议纪要或读书笔记生成独立文件。原文档和草稿保持不变。
+- **选择主题。** 在文档属性中切换 Yeli、Report 或 Manuscript。主题随可编辑副本保存，Markdown 原文保持不变。
+- **检查图片。** 选择**分享前检查图片**，比较压缩前后的大小。确认压缩后仍保留原图，文件可能暂时变大。清理未引用图片需要单独确认。
+- **排版与导出。** 在[导出预览](https://yeli.zetury.com/docs/zh-CN/yeli/export.html)中添加封面和自动目录，按纸型、边距和字号估算分页。打印时可选页眉、页脚和页码，支持情况和最终分页以浏览器打印预览为准。
 
 使用 Yeli 文件不需要安装应用或注册账号。
 如需自己构建起始文档，见[从源码构建](#从源码构建)。
